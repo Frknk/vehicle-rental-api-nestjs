@@ -6,7 +6,7 @@ import {
   JoinColumn,
 } from 'typeorm';
 
-import { Role } from '../roles/role.entity';
+import { Role } from './role.entity';
 
 @Entity('usuarios')
 export class User {
@@ -22,9 +22,9 @@ export class User {
   @Column()
   password_hash: string;
 
-  @ManyToOne(() => Role)
+  @ManyToOne(() => Role, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({
     name: 'rol_id',
   })
-  role: Role;
+  role: Role | null;
 }

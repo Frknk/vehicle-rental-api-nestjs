@@ -1,14 +1,14 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthModule } from './functions/auth/auth.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { EmpresaModule } from './modules/empresas/empresa.module';
 import { RolesService } from './modules/roles/roles.service';
 
 @Module({
   imports: [
-
     ConfigModule.forRoot({
       isGlobal: true,
     }),
@@ -31,6 +31,7 @@ import { RolesService } from './modules/roles/roles.service';
     AuthModule,
     UsersModule,
     RolesModule,
+    EmpresaModule,
   ],
 })
 export class AppModule implements OnModuleInit {
@@ -41,5 +42,4 @@ export class AppModule implements OnModuleInit {
   async onModuleInit() {
     await this.rolesService.seedRoles();
   }
-
 }

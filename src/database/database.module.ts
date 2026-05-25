@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from './entities/user.entity';
+import { Role } from './entities/role.entity';
+import { Empresa } from './entities/empresa.entity';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([User, Role, Empresa]),
+  ],
+  exports: [
+    TypeOrmModule,
+  ],
+})
+export class DatabaseModule {}
