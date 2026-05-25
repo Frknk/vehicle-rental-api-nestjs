@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './functions/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { RolesService } from './modules/roles/roles.service';
 
 @Module({
   imports: [
@@ -32,4 +33,13 @@ import { RolesModule } from './modules/roles/roles.module';
     RolesModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements OnModuleInit {
+  constructor(
+    private readonly rolesService: RolesService,
+  ){}
+
+  async onModuleInit() {
+    await this.rolesService.seedRoles();
+  }
+
+}

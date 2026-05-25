@@ -14,4 +14,7 @@ export class Role {
     unique: true,
   })
   nombre: string;
+
+  @Column({ nullable: true })
+  descripcion: string;
 }
