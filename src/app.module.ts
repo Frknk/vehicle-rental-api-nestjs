@@ -5,6 +5,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { EmpresaModule } from './modules/empresas/empresa.module';
+import { PerfilesModule } from './modules/perfiles/perfiles.module';
 import { RolesService } from './modules/roles/roles.service';
 
 @Module({
@@ -32,6 +33,7 @@ import { RolesService } from './modules/roles/roles.service';
     UsersModule,
     RolesModule,
     EmpresaModule,
+    PerfilesModule,
   ],
 })
 export class AppModule implements OnModuleInit {

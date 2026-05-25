@@ -6,41 +6,61 @@ import {
   Patch,
   Param,
   Delete,
-  ParseUUIDPipe,
+  Query,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { EmpresaService } from './empresa.service';
 import { CreateEmpresaDto } from './dto/create-empresa.dto';
 import { UpdateEmpresaDto } from './dto/update-empresa.dto';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
+import { createSuccessResponse } from 'src/common/responses/success.response';
+import { createPaginationResponse } from 'src/common/responses/pagination.response';
+import { ParseUUIDAllPipe } from 'src/common/pipes/parse-uuid-all.pipe';
 
 @Controller('empresas')
 export class EmpresaController {
   constructor(private readonly empresaService: EmpresaService) {}
 
   @Post()
-  create(@Body() createEmpresaDto: CreateEmpresaDto) {
-    return this.empresaService.create(createEmpresaDto);
+  @HttpCode(HttpStatus.CREATED)
+  async create(@Body() createEmpresaDto: CreateEmpresaDto) {
+    const data = await this.empresaService.create(createEmpresaDto);
+    return createSuccessResponse(data, 'Empresa creada correctamente', HttpStatus.CREATED);
   }
 
   @Get()
-  findAll() {
-    return this.empresaService.findAll();
+  async findAll(@Query() query: PaginationQueryDto) {
+    const result = await this.empresaService.findAll(query);
+    return createPaginationResponse(
+      result.data,
+      {
+        page: result.page,
+        limit: result.limit,
+        total: result.total,
+      },
+      'Empresas obtenidas correctamente',
+    );
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.empresaService.findOne(id);
+  async findOne(@Param('id', ParseUUIDAllPipe) id: string) {
+    const data = await this.empresaService.findOne(id);
+    return createSuccessResponse(data, 'Empresa obtenida correctamente');
   }
 
   @Patch(':id')
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
+  async update(
+    @Param('id', ParseUUIDAllPipe) id: string,
     @Body() updateEmpresaDto: UpdateEmpresaDto,
   ) {
-    return this.empresaService.update(id, updateEmpresaDto);
+    const data = await this.empresaService.update(id, updateEmpresaDto);
+    return createSuccessResponse(data, 'Empresa actualizada correctamente');
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.empresaService.remove(id);
+  async remove(@Param('id', ParseUUIDAllPipe) id: string) {
+    const result = await this.empresaService.remove(id);
+    return createSuccessResponse(null, result.message);
   }
 }

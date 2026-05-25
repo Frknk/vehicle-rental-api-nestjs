@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Empresa } from 'src/database/entities/empresa.entity';
 import { CreateEmpresaDto } from './dto/create-empresa.dto';
 import { UpdateEmpresaDto } from './dto/update-empresa.dto';
+import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 
 @Injectable()
 export class EmpresaService {
@@ -13,7 +14,6 @@ export class EmpresaService {
     private readonly empresaRepository: Repository<Empresa>,
   ) {}
 
-  // Mantener compatibilidad con método anterior
   async createEmpresa(
     nombre: string,
     ruc: string,
@@ -38,8 +38,22 @@ export class EmpresaService {
     return this.empresaRepository.save(empresa);
   }
 
-  async findAll() {
-    return this.empresaRepository.find();
+  async findAll(query?: PaginationQueryDto) {
+    const page = Number(query?.page) || 1;
+    const limit = Number(query?.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await this.empresaRepository.findAndCount({
+      skip,
+      take: limit,
+    });
+
+    return {
+      data,
+      total,
+      page,
+      limit,
+    };
   }
 
   async findOne(id: string) {

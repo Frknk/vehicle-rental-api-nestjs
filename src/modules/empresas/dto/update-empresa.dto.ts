@@ -1,28 +1,75 @@
-import { IsEmail, IsOptional, IsString } from "class-validator";
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class UpdateEmpresaDto {
 
   @IsString()
   @IsOptional()
+  @Length(11, 11, {
+    message: 'El RUC debe tener exactamente 11 dígitos',
+  })
+  @Matches(/^[0-9]+$/, {
+    message: 'El RUC solo debe contener números',
+  })
   ruc?: string;
 
   @IsString()
   @IsOptional()
+  @MinLength(3, {
+    message: 'El nombre debe tener al menos 3 caracteres',
+  })
+  @MaxLength(150, {
+    message: 'El nombre no puede superar los 150 caracteres',
+  })
   nombre?: string;
 
   @IsString()
   @IsOptional()
+  @MinLength(5, {
+    message: 'La dirección debe tener al menos 5 caracteres',
+  })
+  @MaxLength(250, {
+    message: 'La dirección no puede superar los 250 caracteres',
+  })
   direccion?: string;
 
   @IsString()
   @IsOptional()
+  @Length(7, 20, {
+    message: 'El teléfono debe tener entre 7 y 20 caracteres',
+  })
+  @Matches(/^[0-9+\-\s()]+$/, {
+    message: 'El teléfono contiene caracteres inválidos',
+  })
   telefono?: string;
 
-  @IsEmail({}, { message: 'El email debe tener un formato válido' })
+  @IsEmail({}, {
+    message: 'El email debe tener un formato válido',
+  })
   @IsOptional()
+  @MaxLength(120, {
+    message: 'El email no puede superar los 120 caracteres',
+  })
   email?: string;
 
   @IsString()
   @IsOptional()
+  @MaxLength(255, {
+    message: 'La URL del logo no puede superar los 255 caracteres',
+  })
   logo?: string;
+
+  @IsBoolean({
+    message: 'esta_activa debe ser un valor booleano',
+  })
+  @IsOptional()
+  esta_activa?: boolean;
 }

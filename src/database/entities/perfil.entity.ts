@@ -1,0 +1,112 @@
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToOne,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+import { User } from './user.entity';
+import { Empresa } from './empresa.entity';
+
+@Entity('perfiles')
+export class Perfil {
+
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({
+    type: 'uniqueidentifier',
+    unique: true,
+  })
+  usuario_id: string;
+
+  @OneToOne(() => User, (user) => user.perfil, {
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'usuario_id' })
+  usuario: User;
+
+  @ManyToOne(() => Empresa, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'empresa_id' })
+  empresa: Empresa | null;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+  })
+  nombres: string;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+  })
+  apellidos: string;
+
+  @Column({
+    type: 'varchar',
+    length: 8,
+    nullable: true,
+    unique: true,
+  })
+  dni: string | null;
+
+  @Column({
+    type: 'date',
+    nullable: true,
+  })
+  fecha_nacimiento: Date | null;
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  telefono: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  genero: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  direccion: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  foto_url: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  cargo: string | null;
+
+  @CreateDateColumn({
+    type: 'datetime2',
+    name: 'fecha_creacion',
+  })
+  fecha_creacion: Date;
+
+  @UpdateDateColumn({
+    type: 'datetime2',
+    name: 'fecha_actualizacion',
+  })
+  fecha_actualizacion: Date;
+}

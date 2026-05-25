@@ -6,6 +6,7 @@ import { Role } from 'src/database/entities/role.entity';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { PerfilesService } from '../perfiles/perfiles.service';
 
 @Injectable()
 export class UsersService {
@@ -16,31 +17,37 @@ export class UsersService {
 
     @InjectRepository(Role)
     private readonly rolesRepository: Repository<Role>,
+
+    private readonly perfilesService: PerfilesService,
   ) {}
+
+  private omitPassword(user: User): Omit<User, 'password_hash'> {
+    const { password_hash, ...result } = user;
+    return result;
+  }
 
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
       where: { email },
       relations: {
         role: true,
+        perfil: true,
       },
     });
   }
 
-  // Soporta tanto creación interna (con partial User y password_hash) como por DTO externo (con password plano)
   async create(data: Partial<User> | CreateUserDto) {
-    // Si viene de un DTO con password plano
     if ('password' in data && data.password) {
-      const { password, roleId, ...rest } = data as CreateUserDto;
-      
-      // Validar duplicados
+      const { password, roleId, esta_activo, perfil_completado, ...rest } =
+        data as CreateUserDto;
+
       const exists = await this.findByEmail(rest.email);
       if (exists) {
         throw new BadRequestException('El email ya está registrado');
       }
 
       const password_hash = await bcrypt.hash(password, 10);
-      
+
       let role: Role | null = null;
       if (roleId) {
         role = await this.rolesRepository.findOne({ where: { id: roleId } });
@@ -53,43 +60,53 @@ export class UsersService {
         ...rest,
         password_hash,
         role,
+        esta_activo: esta_activo ?? true,
+        perfil_completado: perfil_completado ?? false,
       });
 
-      return this.usersRepository.save(user);
+      const saved = await this.usersRepository.save(user);
+      await this.perfilesService.createBlankForUser(saved.id);
+
+      return this.findOne(saved.id);
     }
 
-    // Si viene de Auth (ya procesado)
-    return this.usersRepository.save(data as Partial<User>);
+    const saved = await this.usersRepository.save(data as Partial<User>);
+    await this.perfilesService.createBlankForUser(saved.id);
+
+    return this.findOne(saved.id);
   }
 
   async findAll() {
-    return this.usersRepository.find({
-      relations: { role: true },
-      select: {
-        id: true,
-        email: true,
-        role: {
-          id: true,
-          nombre: true,
-          descripcion: true,
-        },
-      },
+    const users = await this.usersRepository.find({
+      relations: { role: true, perfil: true },
     });
+    return users.map((user) => this.omitPassword(user));
   }
 
   async findOne(id: string) {
     const user = await this.usersRepository.findOne({
       where: { id },
-      relations: { role: true },
+      relations: { role: true, perfil: true },
     });
     if (!user) {
       throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
     }
-    return user;
+    return this.omitPassword(user);
+  }
+
+  async updateLastLogin(id: string) {
+    await this.usersRepository.update(id, { ultimo_login: new Date() });
   }
 
   async update(id: string, dto: UpdateUserDto) {
-    const user = await this.findOne(id);
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { role: true, perfil: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
 
     const updateData: Partial<User> = {};
 
@@ -111,7 +128,9 @@ export class UsersService {
       if (dto.roleId === null) {
         updateData.role = null;
       } else {
-        const role = await this.rolesRepository.findOne({ where: { id: dto.roleId } });
+        const role = await this.rolesRepository.findOne({
+          where: { id: dto.roleId },
+        });
         if (!role) {
           throw new NotFoundException(`Rol con ID ${dto.roleId} no encontrado`);
         }
@@ -119,16 +138,25 @@ export class UsersService {
       }
     }
 
+    if (dto.esta_activo !== undefined) {
+      updateData.esta_activo = dto.esta_activo;
+    }
+
+    if (dto.perfil_completado !== undefined) {
+      updateData.perfil_completado = dto.perfil_completado;
+    }
+
     const updatedUser = this.usersRepository.merge(user, updateData);
-    const saved = await this.usersRepository.save(updatedUser);
-    
-    // Quitar password_hash del retorno
-    const { password_hash, ...result } = saved;
-    return result;
+    await this.usersRepository.save(updatedUser);
+
+    return this.findOne(id);
   }
 
   async remove(id: string) {
-    const user = await this.findOne(id);
+    const user = await this.usersRepository.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    }
     await this.usersRepository.remove(user);
     return { message: 'Usuario eliminado exitosamente' };
   }

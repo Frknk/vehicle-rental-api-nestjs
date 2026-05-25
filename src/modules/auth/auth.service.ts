@@ -4,6 +4,7 @@ import { LoginDto } from './dto/login.dto';
 import { UsersService } from 'src/modules/users/users.service';
 import { RolesService } from 'src/modules/roles/roles.service';
 import { JwtService } from '@nestjs/jwt';
+import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
@@ -17,97 +18,91 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
 
-    // Buscar si el email ya existe
     const exists = await this.usersService.findByEmail(
-      dto.email
+      dto.email,
     );
 
-    // Validar email duplicado
     if (exists) {
       throw new BadRequestException(
-        'El email ya existe'
+        'El email ya existe',
       );
     }
 
-    // Encriptar contraseña
     const password_hash = await bcrypt.hash(
       dto.password,
       10,
     );
 
-    // Buscar rol por defecto
     const role = await this.rolesService.findByName(
-      'cliente',
+      RolesEnum.CLIENTE,
     );
 
-    // Validar existencia del rol
     if (!role) {
       throw new BadRequestException(
-        'El rol no existe'
+        'El rol no existe',
       );
     }
 
-    // Crear usuario
     const user = await this.usersService.create({
       email: dto.email,
       password_hash,
       role,
     });
 
-    // Retornar respuesta
     return {
-      message: "Usuario registrado",
+      message: 'Usuario registrado',
       user,
-    }
+    };
   }
 
   async login(dto: LoginDto) {
 
-    // Buscar usuario por email
     const user = await this.usersService.findByEmail(
-      dto.email
+      dto.email,
     );
 
-    // Validar existencia
     if (!user) {
       throw new BadRequestException(
-        'Credenciales inválidas'
+        'Credenciales inválidas',
       );
     }
 
-    // Comparar contraseña
     const passwordMatch = await bcrypt.compare(
       dto.password,
       user.password_hash,
     );
 
-    // Validar contraseña incorrecta
     if (!passwordMatch) {
       throw new BadRequestException(
-        'Credenciales inválidas'
+        'Credenciales inválidas',
       );
     }
 
-    // Payload del JWT
+    await this.usersService.updateLastLogin(user.id);
+
     const payload = {
       sub: user.id,
       email: user.email,
       role: user.role?.nombre,
     };
 
-    // Generar token JWT
     const token = await this.jwtService.signAsync(
       payload,
     );
 
-    // Retornar respuesta
+    const { password_hash, ...userWithoutPassword } = user;
+
     return {
       message: 'Login correcto',
       access_token: token,
       user: {
-        id: user.id,
-        email: user.email,
-        role: user.role?.nombre,
+        id: userWithoutPassword.id,
+        email: userWithoutPassword.email,
+        role: userWithoutPassword.role?.nombre,
+        perfil_completado: userWithoutPassword.perfil_completado,
+        esta_activo: userWithoutPassword.esta_activo,
+        ultimo_login: new Date(),
+        perfil: userWithoutPassword.perfil,
       },
     };
   }
