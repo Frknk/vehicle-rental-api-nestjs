@@ -47,10 +47,20 @@ export class EmpresaService {
     return empresa;
   }
 
-  async findAll(query: PaginationQueryDto | undefined, actor: AuthUser) {
+  async findAll(query: PaginationQueryDto | undefined, actor?: AuthUser) {
     const page = Number(query?.page) || 1;
     const limit = Number(query?.limit) || 10;
     const skip = (page - 1) * limit;
+
+    if (!actor) {
+      const [data, total] = await this.empresaRepository.findAndCount({
+        where: { esta_activa: true },
+        skip,
+        take: limit,
+        order: { nombre: 'ASC' },
+      });
+      return { data, total, page, limit };
+    }
 
     if (
       actor.role === RolesEnum.ADMIN ||
@@ -88,7 +98,7 @@ export class EmpresaService {
     }
 
     return this.empresaRepository.find({
-      where: { admin_usuario_id: IsNull() },
+      where: { admin_usuario: IsNull() },
       order: { nombre: 'ASC' },
     });
   }

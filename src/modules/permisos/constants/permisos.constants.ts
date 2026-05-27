@@ -18,6 +18,24 @@ export const PermisosCodigo = {
   Rol: {
     View: 'rol:view',
   },
+  Sucursal: {
+    View: 'sucursal:view',
+    Create: 'sucursal:create',
+    Update: 'sucursal:update',
+    Delete: 'sucursal:delete',
+  },
+  CategoriaVehiculo: {
+    View: 'categoria-vehiculo:view',
+    Create: 'categoria-vehiculo:create',
+    Update: 'categoria-vehiculo:update',
+    Delete: 'categoria-vehiculo:delete',
+  },
+  Vehiculo: {
+    View: 'vehiculo:view',
+    Create: 'vehiculo:create',
+    Update: 'vehiculo:update',
+    Delete: 'vehiculo:delete',
+  },
 } as const;
 
 export type PermisoCodigo =
@@ -28,6 +46,13 @@ export const MODULOS_SEED = [
   { codigo: 'USUARIOS', nombre: 'Usuarios', descripcion: 'Cuentas y acceso' },
   { codigo: 'PERFILES', nombre: 'Perfiles', descripcion: 'Información personal' },
   { codigo: 'ROLES', nombre: 'Roles', descripcion: 'Catálogo de roles' },
+  { codigo: 'SUCURSALES', nombre: 'Sucursales', descripcion: 'Oficinas físicas' },
+  {
+    codigo: 'CATEGORIAS_VEHICULOS',
+    nombre: 'Categorías de vehículos',
+    descripcion: 'Catálogo global de categorías',
+  },
+  { codigo: 'VEHICULOS', nombre: 'Vehículos', descripcion: 'Flota de alquiler' },
 ] as const;
 
 export const PERMISOS_SEED: Array<{
@@ -47,6 +72,18 @@ export const PERMISOS_SEED: Array<{
   { codigo: PermisosCodigo.Perfil.View, moduloCodigo: 'PERFILES', accion: 'view', descripcion: 'Ver perfiles' },
   { codigo: PermisosCodigo.Perfil.Update, moduloCodigo: 'PERFILES', accion: 'update', descripcion: 'Editar perfiles' },
   { codigo: PermisosCodigo.Rol.View, moduloCodigo: 'ROLES', accion: 'view', descripcion: 'Ver roles' },
+  { codigo: PermisosCodigo.Sucursal.View, moduloCodigo: 'SUCURSALES', accion: 'view', descripcion: 'Ver sucursales' },
+  { codigo: PermisosCodigo.Sucursal.Create, moduloCodigo: 'SUCURSALES', accion: 'create', descripcion: 'Crear sucursales' },
+  { codigo: PermisosCodigo.Sucursal.Update, moduloCodigo: 'SUCURSALES', accion: 'update', descripcion: 'Editar sucursales' },
+  { codigo: PermisosCodigo.Sucursal.Delete, moduloCodigo: 'SUCURSALES', accion: 'delete', descripcion: 'Eliminar sucursales' },
+  { codigo: PermisosCodigo.CategoriaVehiculo.View, moduloCodigo: 'CATEGORIAS_VEHICULOS', accion: 'view', descripcion: 'Ver categorías' },
+  { codigo: PermisosCodigo.CategoriaVehiculo.Create, moduloCodigo: 'CATEGORIAS_VEHICULOS', accion: 'create', descripcion: 'Crear categorías' },
+  { codigo: PermisosCodigo.CategoriaVehiculo.Update, moduloCodigo: 'CATEGORIAS_VEHICULOS', accion: 'update', descripcion: 'Editar categorías' },
+  { codigo: PermisosCodigo.CategoriaVehiculo.Delete, moduloCodigo: 'CATEGORIAS_VEHICULOS', accion: 'delete', descripcion: 'Eliminar categorías' },
+  { codigo: PermisosCodigo.Vehiculo.View, moduloCodigo: 'VEHICULOS', accion: 'view', descripcion: 'Ver vehículos' },
+  { codigo: PermisosCodigo.Vehiculo.Create, moduloCodigo: 'VEHICULOS', accion: 'create', descripcion: 'Crear vehículos' },
+  { codigo: PermisosCodigo.Vehiculo.Update, moduloCodigo: 'VEHICULOS', accion: 'update', descripcion: 'Editar vehículos' },
+  { codigo: PermisosCodigo.Vehiculo.Delete, moduloCodigo: 'VEHICULOS', accion: 'delete', descripcion: 'Eliminar vehículos' },
 ];
 
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
@@ -62,13 +99,28 @@ export const PERMISOS_POR_ROL: Record<string, string[]> = {
     PermisosCodigo.User.Delete,
     PermisosCodigo.Perfil.View,
     PermisosCodigo.Perfil.Update,
+    PermisosCodigo.Sucursal.View,
+    PermisosCodigo.Sucursal.Create,
+    PermisosCodigo.Sucursal.Update,
+    PermisosCodigo.Sucursal.Delete,
+    PermisosCodigo.CategoriaVehiculo.View,
+    PermisosCodigo.Vehiculo.View,
+    PermisosCodigo.Vehiculo.Create,
+    PermisosCodigo.Vehiculo.Update,
+    PermisosCodigo.Vehiculo.Delete,
   ],
   [RolesEnum.EMPLEADO]: [
     PermisosCodigo.Empresa.View,
     PermisosCodigo.Perfil.View,
     PermisosCodigo.Perfil.Update,
+    PermisosCodigo.Sucursal.View,
+    PermisosCodigo.CategoriaVehiculo.View,
+    PermisosCodigo.Vehiculo.View,
   ],
   [RolesEnum.CLIENTE]: [
     PermisosCodigo.Empresa.View,
+    PermisosCodigo.Sucursal.View,
+    PermisosCodigo.CategoriaVehiculo.View,
+    PermisosCodigo.Vehiculo.View,
   ],
 };

@@ -56,6 +56,13 @@ export class UpdateUserDto {
   @IsOptional()
   empresa_id?: string;
 
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID('all', {
+    message: 'El sucursal_id debe ser un UUID válido',
+  })
+  @IsOptional()
+  sucursal_id?: string;
+
   // Estado usuario
   @IsBoolean({
     message: 'esta_activo debe ser boolean',

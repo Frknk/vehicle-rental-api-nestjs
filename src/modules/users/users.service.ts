@@ -18,6 +18,7 @@ import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import { RolesService } from '../roles/roles.service';
 import { Perfil } from 'src/database/entities/perfil.entity';
 import { Empresa } from 'src/database/entities/empresa.entity';
+import { FleetScopeService } from 'src/modules/permisos/fleet-scope.service';
 
 @Injectable()
 export class UsersService {
@@ -38,6 +39,7 @@ export class UsersService {
     private readonly perfilesService: PerfilesService,
     private readonly rolesService: RolesService,
     private readonly accessScope: AccessScopeService,
+    private readonly fleetScope: FleetScopeService,
   ) {}
 
   private omitPassword(user: User): Omit<User, 'password_hash'> {
@@ -47,7 +49,7 @@ export class UsersService {
 
   private userRelations = {
     role: true,
-    perfil: { empresa: true },
+    perfil: { empresa: true, sucursal: true },
   } as const;
 
   async findByEmail(email: string) {
@@ -102,6 +104,7 @@ export class UsersService {
   private async assertEmpresaExists(empresaId: string): Promise<Empresa> {
     const empresa = await this.empresaRepository.findOne({
       where: { id: empresaId },
+      relations: { admin_usuario: true },
     });
     if (!empresa) {
       throw new NotFoundException(`Empresa con ID ${empresaId} no encontrada`);
@@ -129,15 +132,17 @@ export class UsersService {
   ): Promise<void> {
     await this.assertEmpresaSinAdmin(empresaId, userId);
     await this.empresaRepository.update(empresaId, {
-      admin_usuario_id: userId,
+      admin_usuario: { id: userId } as User,
     });
   }
 
   private async unlinkAdminFromEmpresa(userId: string): Promise<void> {
-    await this.empresaRepository.update(
-      { admin_usuario_id: userId },
-      { admin_usuario_id: null },
-    );
+    await this.empresaRepository
+      .createQueryBuilder()
+      .update(Empresa)
+      .set({ admin_usuario: null })
+      .where('admin_usuario_id = :userId', { userId })
+      .execute();
   }
 
   private async createFromDto(dto: CreateUserDto, actor?: AuthUser) {
@@ -182,6 +187,10 @@ export class UsersService {
 
     await this.perfilesService.createBlankForUser(saved.id, empresaId);
 
+    if (role.nombre === RolesEnum.EMPLEADO && dto.sucursal_id) {
+      await this.assignSucursalToEmpleado(saved.id, dto.sucursal_id, actor);
+    }
+
     if (role.nombre === RolesEnum.ADMIN && empresaId) {
       await this.linkAdminToEmpresa(empresaId, saved.id);
     }
@@ -194,7 +203,8 @@ export class UsersService {
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.role', 'role')
       .leftJoinAndSelect('user.perfil', 'perfil')
-      .leftJoinAndSelect('perfil.empresa', 'empresa');
+      .leftJoinAndSelect('perfil.empresa', 'empresa')
+      .leftJoinAndSelect('perfil.sucursal', 'sucursal');
 
     if (actor.role === RolesEnum.SUPER_ADMIN) {
       qb.where('role.nombre IN (:...roles)', {
@@ -346,7 +356,58 @@ export class UsersService {
       await this.unlinkAdminFromEmpresa(user.id);
     }
 
+    if (
+      dto.sucursal_id !== undefined &&
+      (actor.role === RolesEnum.SUPER_ADMIN ||
+        actor.role === RolesEnum.ADMIN)
+    ) {
+      const targetRole = newRoleName ?? previousRole;
+      if (targetRole !== RolesEnum.EMPLEADO) {
+        throw new BadRequestException(
+          'Solo los empleados pueden tener sucursal asignada',
+        );
+      }
+      await this.assignSucursalToEmpleado(user.id, dto.sucursal_id, actor);
+    }
+
     return this.findOne(id, actor);
+  }
+
+  private async assignSucursalToEmpleado(
+    usuarioId: string,
+    sucursalId: string | null,
+    actor?: AuthUser,
+  ): Promise<void> {
+    if (!actor) return;
+
+    const perfil = await this.perfilesRepository.findOne({
+      where: { usuario_id: usuarioId },
+      relations: { empresa: true, sucursal: true },
+    });
+    if (!perfil) {
+      throw new NotFoundException('Perfil del usuario no encontrado');
+    }
+
+    if (!sucursalId) {
+      perfil.sucursal = null;
+      await this.perfilesRepository.save(perfil);
+      return;
+    }
+
+    const sucursal = await this.fleetScope.resolveSucursalForActor(
+      actor,
+      sucursalId,
+    );
+
+    const empresaId = perfil.empresa?.id ?? null;
+    if (empresaId && sucursal.empresa_id !== empresaId) {
+      throw new BadRequestException(
+        'La sucursal debe pertenecer a la misma empresa del empleado',
+      );
+    }
+
+    perfil.sucursal = sucursal;
+    await this.perfilesRepository.save(perfil);
   }
 
   async remove(id: string, actor: AuthUser) {

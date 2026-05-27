@@ -8,10 +8,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  RelationId,
 } from 'typeorm';
 
 import { User } from './user.entity';
 import { Empresa } from './empresa.entity';
+import { Sucursal } from './sucursal.entity';
 
 @Entity('perfiles')
 @Index('UQ_perfiles_dni_not_null', ['dni'], {
@@ -41,6 +43,16 @@ export class Perfil {
   })
   @JoinColumn({ name: 'empresa_id' })
   empresa: Empresa | null;
+
+  @ManyToOne(() => Sucursal, (s) => s.perfiles, {
+    nullable: true,
+    onDelete: 'NO ACTION',
+  })
+  @JoinColumn({ name: 'sucursal_id' })
+  sucursal: Sucursal | null;
+
+  @RelationId((perfil: Perfil) => perfil.sucursal)
+  sucursal_id: string | null;
 
   @Column({
     type: 'varchar',

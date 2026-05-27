@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { Perfil } from 'src/database/entities/perfil.entity';
 import { User } from 'src/database/entities/user.entity';
 import { Empresa } from 'src/database/entities/empresa.entity';
+import { Sucursal } from 'src/database/entities/sucursal.entity';
 import { CreatePerfilDto } from './dto/create-perfil.dto';
 import { UpdatePerfilDto } from './dto/update-perfil.dto';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
@@ -28,12 +29,16 @@ export class PerfilesService {
     @InjectRepository(Empresa)
     private readonly empresasRepository: Repository<Empresa>,
 
+    @InjectRepository(Sucursal)
+    private readonly sucursalesRepository: Repository<Sucursal>,
+
     private readonly accessScope: AccessScopeService,
   ) {}
 
   async createBlankForUser(
     usuarioId: string,
     empresaId?: string | null,
+    sucursalId?: string | null,
   ): Promise<Perfil> {
     const user = await this.usersRepository.findOne({
       where: { id: usuarioId },
@@ -61,11 +66,29 @@ export class PerfilesService {
       }
     }
 
+    let sucursal: Sucursal | null = null;
+    if (sucursalId) {
+      sucursal = await this.sucursalesRepository.findOne({
+        where: { id: sucursalId },
+      });
+      if (!sucursal) {
+        throw new NotFoundException(
+          `Sucursal con ID ${sucursalId} no encontrada`,
+        );
+      }
+      if (empresa && sucursal.empresa_id !== empresa.id) {
+        throw new BadRequestException(
+          'La sucursal no pertenece a la empresa del usuario',
+        );
+      }
+    }
+
     const perfil = this.perfilesRepository.create({
       usuario_id: usuarioId,
       nombres: '',
       apellidos: '',
       empresa,
+      sucursal,
     });
 
     return this.perfilesRepository.save(perfil);

@@ -6,6 +6,7 @@ export interface AuthUser {
   roleId: string;
   role: RolesEnum;
   empresaId: string | null;
+  sucursalId: string | null;
   permissions: string[];
 }
 
@@ -15,4 +16,5 @@ export interface JwtPayload {
   roleId: string;
   role: RolesEnum;
   empresaId: string | null;
+  sucursalId: string | null;
 }

@@ -36,6 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       roleId: user.role?.id ?? payload.roleId,
       role: roleName,
       empresaId: user.perfil?.empresa?.id ?? payload.empresaId ?? null,
+      sucursalId: user.perfil?.sucursal?.id ?? payload.sucursalId ?? null,
       permissions,
     };
   }

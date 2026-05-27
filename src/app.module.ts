@@ -8,8 +8,12 @@ import { RolesModule } from './modules/roles/roles.module';
 import { EmpresaModule } from './modules/empresas/empresa.module';
 import { PerfilesModule } from './modules/perfiles/perfiles.module';
 import { PermisosModule } from './modules/permisos/permisos.module';
+import { SucursalesModule } from './modules/sucursales/sucursales.module';
+import { CategoriasVehiculosModule } from './modules/categorias-vehiculos/categorias-vehiculos.module';
+import { VehiculosModule } from './modules/vehiculos/vehiculos.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
+import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 
@@ -40,6 +44,9 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     RolesModule,
     EmpresaModule,
     PerfilesModule,
+    SucursalesModule,
+    CategoriasVehiculosModule,
+    VehiculosModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -50,10 +57,12 @@ export class AppModule implements OnModuleInit {
   constructor(
     private readonly rolesService: RolesService,
     private readonly permisosService: PermisosService,
+    private readonly categoriasVehiculosService: CategoriasVehiculosService,
   ) {}
 
   async onModuleInit() {
     await this.rolesService.seedRoles();
     await this.permisosService.seedPermisos();
+    await this.categoriasVehiculosService.seedDefaults();
   }
 }

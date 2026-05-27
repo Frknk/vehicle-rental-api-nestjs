@@ -23,6 +23,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { Requiere } from 'src/common/decorators/requiere.decorator';
 import { PermisosCodigo } from 'src/modules/permisos/constants/permisos.constants';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
+import { Public } from 'src/common/decorators/public.decorator';
 import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
 
 @Controller('empresas')
@@ -42,10 +43,11 @@ export class EmpresaController {
   }
 
   @Get()
+  @Public()
   @Requiere(PermisosCodigo.Empresa.View)
   async findAll(
     @Query() query: PaginationQueryDto,
-    @CurrentUser() user: AuthUser,
+    @CurrentUser() user?: AuthUser,
   ) {
     const result = await this.empresaService.findAll(query, user);
     return createPaginationResponse(
