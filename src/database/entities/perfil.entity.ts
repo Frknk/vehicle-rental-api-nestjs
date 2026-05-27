@@ -7,12 +7,17 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 
 import { User } from './user.entity';
 import { Empresa } from './empresa.entity';
 
 @Entity('perfiles')
+@Index('UQ_perfiles_dni_not_null', ['dni'], {
+  unique: true,
+  where: '[dni] IS NOT NULL',
+})
 export class Perfil {
 
   @PrimaryGeneratedColumn('uuid')
@@ -53,7 +58,6 @@ export class Perfil {
     type: 'varchar',
     length: 8,
     nullable: true,
-    unique: true,
   })
   dni: string | null;
 

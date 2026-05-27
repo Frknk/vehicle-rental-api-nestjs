@@ -3,7 +3,10 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
+import { Permiso } from './permiso.entity';
 
 @Entity('roles')
 export class Role {
@@ -30,4 +33,12 @@ export class Role {
     name: 'fecha_creacion',
   })
   fecha_creacion: Date;
+
+  @ManyToMany(() => Permiso, (permiso) => permiso.roles, { cascade: false })
+  @JoinTable({
+    name: 'roles_permisos',
+    joinColumn: { name: 'rol_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'permiso_id', referencedColumnName: 'id' },
+  })
+  permisos: Permiso[];
 }

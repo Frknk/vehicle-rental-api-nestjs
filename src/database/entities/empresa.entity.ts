@@ -4,13 +4,31 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { User } from './user.entity';
 
 @Entity('empresas')
 export class Empresa {
 
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  /** Un solo administrador por empresa (regla de negocio). */
+  @Column({
+    type: 'uniqueidentifier',
+    nullable: true,
+    unique: true,
+  })
+  admin_usuario_id: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'admin_usuario_id' })
+  admin_usuario: User | null;
 
   // RUC Perú = 11 dígitos
   @Column({

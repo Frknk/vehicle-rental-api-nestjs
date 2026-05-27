@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from 'src/database/entities/user.entity';
@@ -7,6 +12,12 @@ import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PerfilesService } from '../perfiles/perfiles.service';
+import { AuthUser } from 'src/common/interfaces/auth-user.interface';
+import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
+import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
+import { RolesService } from '../roles/roles.service';
+import { Perfil } from 'src/database/entities/perfil.entity';
+import { Empresa } from 'src/database/entities/empresa.entity';
 
 @Injectable()
 export class UsersService {
@@ -18,7 +29,15 @@ export class UsersService {
     @InjectRepository(Role)
     private readonly rolesRepository: Repository<Role>,
 
+    @InjectRepository(Perfil)
+    private readonly perfilesRepository: Repository<Perfil>,
+
+    @InjectRepository(Empresa)
+    private readonly empresaRepository: Repository<Empresa>,
+
     private readonly perfilesService: PerfilesService,
+    private readonly rolesService: RolesService,
+    private readonly accessScope: AccessScopeService,
   ) {}
 
   private omitPassword(user: User): Omit<User, 'password_hash'> {
@@ -26,71 +45,193 @@ export class UsersService {
     return result;
   }
 
+  private userRelations = {
+    role: true,
+    perfil: { empresa: true },
+  } as const;
+
   async findByEmail(email: string) {
     return this.usersRepository.findOne({
       where: { email },
-      relations: {
-        role: true,
-        perfil: true,
-      },
+      relations: this.userRelations,
     });
   }
 
-  async create(data: Partial<User> | CreateUserDto) {
+  async create(data: Partial<User> | CreateUserDto, actor?: AuthUser) {
     if ('password' in data && data.password) {
-      const { password, roleId, esta_activo, perfil_completado, ...rest } =
-        data as CreateUserDto;
-
-      const exists = await this.findByEmail(rest.email);
-      if (exists) {
-        throw new BadRequestException('El email ya está registrado');
-      }
-
-      const password_hash = await bcrypt.hash(password, 10);
-
-      let role: Role | null = null;
-      if (roleId) {
-        role = await this.rolesRepository.findOne({ where: { id: roleId } });
-        if (!role) {
-          throw new NotFoundException(`Rol con ID ${roleId} no encontrado`);
-        }
-      }
-
-      const user = this.usersRepository.create({
-        ...rest,
-        password_hash,
-        role,
-        esta_activo: esta_activo ?? true,
-        perfil_completado: perfil_completado ?? false,
-      });
-
-      const saved = await this.usersRepository.save(user);
-      await this.perfilesService.createBlankForUser(saved.id);
-
-      return this.findOne(saved.id);
+      return this.createFromDto(data as CreateUserDto, actor);
     }
 
     const saved = await this.usersRepository.save(data as Partial<User>);
     await this.perfilesService.createBlankForUser(saved.id);
-
-    return this.findOne(saved.id);
+    return this.findOne(saved.id, actor);
   }
 
-  async findAll() {
-    const users = await this.usersRepository.find({
-      relations: { role: true, perfil: true },
-    });
-    return users.map((user) => this.omitPassword(user));
-  }
-
-  async findOne(id: string) {
-    const user = await this.usersRepository.findOne({
-      where: { id },
-      relations: { role: true, perfil: true },
-    });
-    if (!user) {
-      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+  private async resolveRoleForCreate(
+    dto: CreateUserDto,
+    actor?: AuthUser,
+  ): Promise<Role> {
+    if (actor?.role === RolesEnum.ADMIN) {
+      const empleadoRole = await this.rolesService.findByName(RolesEnum.EMPLEADO);
+      if (!empleadoRole) {
+        throw new BadRequestException('El rol EMPLEADO no existe');
+      }
+      return empleadoRole;
     }
+
+    if (!dto.roleId) {
+      throw new BadRequestException('Debes seleccionar un rol');
+    }
+
+    const role = await this.rolesRepository.findOne({ where: { id: dto.roleId } });
+    if (!role) {
+      throw new NotFoundException(`Rol con ID ${dto.roleId} no encontrado`);
+    }
+
+    if (actor?.role === RolesEnum.SUPER_ADMIN) {
+      if (role.nombre !== RolesEnum.ADMIN && role.nombre !== RolesEnum.EMPLEADO) {
+        throw new BadRequestException(
+          'Solo puedes crear usuarios con rol ADMIN o EMPLEADO',
+        );
+      }
+    }
+
+    return role;
+  }
+
+  private async assertEmpresaExists(empresaId: string): Promise<Empresa> {
+    const empresa = await this.empresaRepository.findOne({
+      where: { id: empresaId },
+    });
+    if (!empresa) {
+      throw new NotFoundException(`Empresa con ID ${empresaId} no encontrada`);
+    }
+    return empresa;
+  }
+
+  /** Garantiza 1 solo ADMIN por empresa usando columna empresas.admin_usuario_id. */
+  private async assertEmpresaSinAdmin(
+    empresaId: string,
+    excludeUserId?: string,
+  ): Promise<void> {
+    const empresa = await this.assertEmpresaExists(empresaId);
+
+    if (empresa.admin_usuario_id && empresa.admin_usuario_id !== excludeUserId) {
+      throw new BadRequestException(
+        'Esta empresa ya tiene un administrador asignado',
+      );
+    }
+  }
+
+  private async linkAdminToEmpresa(
+    empresaId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.assertEmpresaSinAdmin(empresaId, userId);
+    await this.empresaRepository.update(empresaId, {
+      admin_usuario_id: userId,
+    });
+  }
+
+  private async unlinkAdminFromEmpresa(userId: string): Promise<void> {
+    await this.empresaRepository.update(
+      { admin_usuario_id: userId },
+      { admin_usuario_id: null },
+    );
+  }
+
+  private async createFromDto(dto: CreateUserDto, actor?: AuthUser) {
+    const exists = await this.findByEmail(dto.email);
+    if (exists) {
+      throw new BadRequestException('El email ya está registrado');
+    }
+
+    const role = await this.resolveRoleForCreate(dto, actor);
+    const password_hash = await bcrypt.hash(dto.password, 10);
+
+    let empresaId: string | null = null;
+
+    if (actor?.role === RolesEnum.ADMIN) {
+      empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      if (role.nombre !== RolesEnum.EMPLEADO) {
+        throw new BadRequestException('Solo puedes crear empleados');
+      }
+    } else if (actor?.role === RolesEnum.SUPER_ADMIN) {
+      if (!dto.empresa_id) {
+        throw new BadRequestException(
+          'Debes asignar una empresa al crear ADMIN o EMPLEADO',
+        );
+      }
+      empresaId = dto.empresa_id;
+      await this.assertEmpresaExists(empresaId);
+
+      if (role.nombre === RolesEnum.ADMIN) {
+        await this.assertEmpresaSinAdmin(empresaId);
+      }
+    }
+
+    const user = this.usersRepository.create({
+      email: dto.email,
+      password_hash,
+      role,
+      esta_activo: dto.esta_activo ?? true,
+      perfil_completado: dto.perfil_completado ?? false,
+    });
+
+    const saved = await this.usersRepository.save(user);
+
+    await this.perfilesService.createBlankForUser(saved.id, empresaId);
+
+    if (role.nombre === RolesEnum.ADMIN && empresaId) {
+      await this.linkAdminToEmpresa(empresaId, saved.id);
+    }
+
+    return this.findOne(saved.id, actor);
+  }
+
+  async findAll(actor: AuthUser) {
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.perfil', 'perfil')
+      .leftJoinAndSelect('perfil.empresa', 'empresa');
+
+    if (actor.role === RolesEnum.SUPER_ADMIN) {
+      qb.where('role.nombre IN (:...roles)', {
+        roles: [RolesEnum.ADMIN, RolesEnum.EMPLEADO],
+      });
+    } else if (actor.role === RolesEnum.ADMIN) {
+      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      qb.where('empresa.id = :empresaId', { empresaId }).andWhere(
+        'role.nombre = :rol',
+        { rol: RolesEnum.EMPLEADO },
+      );
+    } else if (actor.role === RolesEnum.EMPLEADO) {
+      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      qb.where('empresa.id = :empresaId', { empresaId }).andWhere(
+        'role.nombre = :rol',
+        { rol: RolesEnum.CLIENTE },
+      );
+    }
+
+    const users = await qb.getMany();
+    return users.map((u) => this.omitPassword(u));
+  }
+
+  async findOne(id: string, actor?: AuthUser) {
+    const row = await this.usersRepository.findOne({
+      where: { id },
+      relations: this.userRelations,
+    });
+    const user = this.accessScope.ensureFound(
+      row,
+      `Usuario con ID ${id} no encontrado`,
+    );
+
+    if (actor) {
+      this.accessScope.assertUserReadable(actor, user);
+    }
+
     return this.omitPassword(user);
   }
 
@@ -98,17 +239,24 @@ export class UsersService {
     await this.usersRepository.update(id, { ultimo_login: new Date() });
   }
 
-  async update(id: string, dto: UpdateUserDto) {
-    const user = await this.usersRepository.findOne({
+  async update(id: string, dto: UpdateUserDto, actor: AuthUser) {
+    const row = await this.usersRepository.findOne({
       where: { id },
-      relations: { role: true, perfil: true },
+      relations: this.userRelations,
     });
+    const user = this.accessScope.ensureFound(
+      row,
+      `Usuario con ID ${id} no encontrado`,
+    );
+    this.accessScope.assertUserWritable(actor, user);
 
-    if (!user) {
-      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+    if (actor.role === RolesEnum.ADMIN && dto.roleId) {
+      throw new ForbiddenException('No puedes cambiar el rol del empleado');
     }
 
     const updateData: Partial<User> = {};
+    const previousRole = user.role?.nombre;
+    const previousEmpresaId = user.perfil?.empresa?.id ?? null;
 
     if (dto.email) {
       if (dto.email !== user.email) {
@@ -124,9 +272,12 @@ export class UsersService {
       updateData.password_hash = await bcrypt.hash(dto.password, 10);
     }
 
-    if (dto.roleId !== undefined) {
+    let newRoleName = previousRole;
+
+    if (dto.roleId !== undefined && actor.role !== RolesEnum.ADMIN) {
       if (dto.roleId === null) {
         updateData.role = null;
+        newRoleName = undefined;
       } else {
         const role = await this.rolesRepository.findOne({
           where: { id: dto.roleId },
@@ -134,14 +285,12 @@ export class UsersService {
         if (!role) {
           throw new NotFoundException(`Rol con ID ${dto.roleId} no encontrado`);
         }
+        newRoleName = role.nombre;
         updateData.role = role;
       }
     }
 
-    if (dto.esta_activo !== undefined) {
-      updateData.esta_activo = dto.esta_activo;
-    }
-
+    if (dto.esta_activo !== undefined) updateData.esta_activo = dto.esta_activo;
     if (dto.perfil_completado !== undefined) {
       updateData.perfil_completado = dto.perfil_completado;
     }
@@ -149,14 +298,72 @@ export class UsersService {
     const updatedUser = this.usersRepository.merge(user, updateData);
     await this.usersRepository.save(updatedUser);
 
-    return this.findOne(id);
+    // SUPER_ADMIN puede reasignar empresa en el perfil
+    if (dto.empresa_id !== undefined && actor.role === RolesEnum.SUPER_ADMIN) {
+      const perfil = await this.perfilesRepository.findOne({
+        where: { usuario_id: user.id },
+        relations: { empresa: true },
+      });
+      if (!perfil) {
+        throw new NotFoundException('Perfil del usuario no encontrado');
+      }
+
+      if (!dto.empresa_id) {
+        throw new BadRequestException(
+          'ADMIN y EMPLEADO deben estar asociados a una empresa',
+        );
+      }
+
+      await this.assertEmpresaExists(dto.empresa_id);
+
+      const targetRole = newRoleName ?? previousRole;
+      if (targetRole === RolesEnum.ADMIN) {
+        await this.assertEmpresaSinAdmin(dto.empresa_id, user.id);
+        await this.unlinkAdminFromEmpresa(user.id);
+        await this.linkAdminToEmpresa(dto.empresa_id, user.id);
+      } else if (previousRole === RolesEnum.ADMIN) {
+        await this.unlinkAdminFromEmpresa(user.id);
+      }
+
+      perfil.empresa = { id: dto.empresa_id } as Empresa;
+      await this.perfilesRepository.save(perfil);
+    } else if (
+      newRoleName === RolesEnum.ADMIN &&
+      previousRole !== RolesEnum.ADMIN &&
+      actor.role === RolesEnum.SUPER_ADMIN
+    ) {
+      const empresaId = user.perfil?.empresa?.id;
+      if (!empresaId) {
+        throw new BadRequestException(
+          'Asigna una empresa antes de convertir al usuario en ADMIN',
+        );
+      }
+      await this.linkAdminToEmpresa(empresaId, user.id);
+    } else if (
+      previousRole === RolesEnum.ADMIN &&
+      newRoleName !== RolesEnum.ADMIN
+    ) {
+      await this.unlinkAdminFromEmpresa(user.id);
+    }
+
+    return this.findOne(id, actor);
   }
 
-  async remove(id: string) {
-    const user = await this.usersRepository.findOne({ where: { id } });
-    if (!user) {
-      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
+  async remove(id: string, actor: AuthUser) {
+    const row = await this.usersRepository.findOne({
+      where: { id },
+      relations: this.userRelations,
+    });
+    const user = this.accessScope.ensureFound(
+      row,
+      `Usuario con ID ${id} no encontrado`,
+    );
+    this.accessScope.assertUserWritable(actor, user);
+
+    if (user.role?.nombre === RolesEnum.ADMIN) {
+      await this.unlinkAdminFromEmpresa(user.id);
     }
+
     await this.usersRepository.remove(user);
     return { message: 'Usuario eliminado exitosamente' };
   }

@@ -9,6 +9,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class CreateUserDto {
 
@@ -46,7 +47,8 @@ export class CreateUserDto {
   password: string;
 
   // Rol
-  @IsUUID('4', {
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID('all', {
     message: 'El roleId debe ser un UUID válido',
   })
   @IsOptional()
@@ -65,4 +67,12 @@ export class CreateUserDto {
   })
   @IsOptional()
   perfil_completado?: boolean;
+
+  // Empresa (solo para SUPER_ADMIN cuando crea ADMIN/EMPLEADO)
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID('all', {
+    message: 'El empresa_id debe ser un UUID válido',
+  })
+  @IsOptional()
+  empresa_id?: string;
 }

@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,6 +11,9 @@ import { User } from 'src/database/entities/user.entity';
 import { Empresa } from 'src/database/entities/empresa.entity';
 import { CreatePerfilDto } from './dto/create-perfil.dto';
 import { UpdatePerfilDto } from './dto/update-perfil.dto';
+import { AuthUser } from 'src/common/interfaces/auth-user.interface';
+import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
+import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 
 @Injectable()
 export class PerfilesService {
@@ -23,9 +27,14 @@ export class PerfilesService {
 
     @InjectRepository(Empresa)
     private readonly empresasRepository: Repository<Empresa>,
+
+    private readonly accessScope: AccessScopeService,
   ) {}
 
-  async createBlankForUser(usuarioId: string): Promise<Perfil> {
+  async createBlankForUser(
+    usuarioId: string,
+    empresaId?: string | null,
+  ): Promise<Perfil> {
     const user = await this.usersRepository.findOne({
       where: { id: usuarioId },
     });
@@ -42,10 +51,21 @@ export class PerfilesService {
       throw new BadRequestException('El usuario ya tiene un perfil asociado');
     }
 
+    let empresa: Empresa | null = null;
+    if (empresaId) {
+      empresa = await this.empresasRepository.findOne({
+        where: { id: empresaId },
+      });
+      if (!empresa) {
+        throw new NotFoundException(`Empresa con ID ${empresaId} no encontrada`);
+      }
+    }
+
     const perfil = this.perfilesRepository.create({
       usuario_id: usuarioId,
       nombres: '',
       apellidos: '',
+      empresa,
     });
 
     return this.perfilesRepository.save(perfil);
@@ -103,30 +123,44 @@ export class PerfilesService {
     return this.findOne(saved.id);
   }
 
-  async findAll(): Promise<Perfil[]> {
-    return this.perfilesRepository.find({
-      relations: { usuario: true, empresa: true },
-    });
+  async findAll(actor: AuthUser): Promise<Perfil[]> {
+    const qb = this.perfilesRepository
+      .createQueryBuilder('perfil')
+      .leftJoinAndSelect('perfil.usuario', 'usuario')
+      .leftJoinAndSelect('usuario.role', 'role')
+      .leftJoinAndSelect('perfil.empresa', 'empresa');
+
+    // Regla: ADMIN y EMPLEADO solo ven su propio perfil.
+    if (actor.role === RolesEnum.ADMIN || actor.role === RolesEnum.EMPLEADO) {
+      qb.where('perfil.usuario_id = :usuarioId', { usuarioId: actor.id });
+    }
+
+    return qb.getMany();
   }
 
-  async findOne(id: string): Promise<Perfil> {
+  async findOne(id: string, actor?: AuthUser): Promise<Perfil> {
     let perfil = await this.perfilesRepository.findOne({
       where: { id },
-      relations: { usuario: true, empresa: true },
+      relations: { usuario: { role: true }, empresa: true },
     });
 
     if (!perfil) {
       perfil = await this.perfilesRepository.findOne({
         where: { usuario_id: id },
-        relations: { usuario: true, empresa: true },
+        relations: { usuario: { role: true }, empresa: true },
       });
     }
 
-    if (!perfil) {
-      throw new NotFoundException(`Perfil con ID o Usuario ID ${id} no encontrado`);
+    const found = this.accessScope.ensureFound(
+      perfil,
+      `Perfil con ID o Usuario ID ${id} no encontrado`,
+    );
+
+    if (actor) {
+      this.accessScope.assertPerfilReadable(actor, found);
     }
 
-    return perfil;
+    return found;
   }
 
   async findByUsuarioId(usuarioId: string): Promise<Perfil | null> {
@@ -136,8 +170,30 @@ export class PerfilesService {
     });
   }
 
-  async update(id: string, dto: UpdatePerfilDto): Promise<Perfil> {
-    const perfil = await this.findOne(id);
+  async update(id: string, dto: UpdatePerfilDto, actor: AuthUser): Promise<Perfil> {
+    const perfil = await this.findOne(id, actor);
+    this.accessScope.assertPerfilWritable(actor, perfil);
+
+    // Regla: ADMIN puede mantener su empresa; EMPLEADO no puede cambiar la empresa.
+    if (dto.empresa_id !== undefined) {
+      const actualEmpresaId = perfil.empresa?.id ?? null;
+
+      if (actor.role === RolesEnum.ADMIN) {
+        if (dto.empresa_id === null) {
+          throw new ForbiddenException('No puedes quitar tu empresa');
+        }
+
+        if (dto.empresa_id && dto.empresa_id !== actor.empresaId) {
+          throw new BadRequestException(
+            'No puedes asignar el perfil a otra empresa',
+          );
+        }
+      } else if (actor.role !== RolesEnum.SUPER_ADMIN) {
+        if ((dto.empresa_id ?? null) !== actualEmpresaId) {
+          throw new ForbiddenException('No puedes cambiar tu empresa');
+        }
+      }
+    }
 
     if (dto.empresa_id !== undefined) {
       if (dto.empresa_id === null) {
@@ -173,6 +229,6 @@ export class PerfilesService {
       perfil_completado: true,
     });
 
-    return this.findOne(id);
+    return this.findOne(perfil.id, actor);
   }
 }

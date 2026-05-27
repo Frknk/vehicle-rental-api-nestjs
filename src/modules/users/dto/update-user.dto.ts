@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 
 export class UpdateUserDto {
 
@@ -41,11 +42,19 @@ export class UpdateUserDto {
   password?: string;
 
   // Rol
-  @IsUUID('4', {
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID('all', {
     message: 'El roleId debe ser un UUID válido',
   })
   @IsOptional()
   roleId?: string;
+
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsUUID('all', {
+    message: 'El empresa_id debe ser un UUID válido',
+  })
+  @IsOptional()
+  empresa_id?: string;
 
   // Estado usuario
   @IsBoolean({
