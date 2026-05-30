@@ -13,6 +13,7 @@ import {
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { AssignSucursalDto } from './dto/assign-sucursal.dto';
 import { createSuccessResponse } from 'src/common/responses/success.response';
 import { ParseUUIDAllPipe } from 'src/common/pipes/parse-uuid-all.pipe';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -35,7 +36,11 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
   ) {
     const data = await this.usersService.create(createUserDto, user);
-    return createSuccessResponse(data, 'Usuario creado correctamente', HttpStatus.CREATED);
+    return createSuccessResponse(
+      data,
+      'Usuario creado correctamente',
+      HttpStatus.CREATED,
+    );
   }
 
   @Get()
@@ -64,6 +69,34 @@ export class UsersController {
   ) {
     const data = await this.usersService.update(id, updateUserDto, user);
     return createSuccessResponse(data, 'Usuario actualizado correctamente');
+  }
+
+  @Get(':id/sucursales')
+  @Requiere(PermisosCodigo.User.View)
+  async listAssignments(
+    @Param('id', ParseUUIDAllPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const data = await this.usersService.listSucursalAssignments(id, user);
+    return createSuccessResponse(
+      data,
+      'Asignaciones de sucursal obtenidas correctamente',
+    );
+  }
+
+  @Post(':id/sucursales')
+  @Requiere(PermisosCodigo.User.Update)
+  async addAssignment(
+    @Param('id', ParseUUIDAllPipe) id: string,
+    @Body() dto: AssignSucursalDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const data = await this.usersService.addSucursalAssignment(
+      id,
+      dto.sucursal_id,
+      user,
+    );
+    return createSuccessResponse(data, 'Sucursal asignada correctamente');
   }
 
   @Delete(':id')

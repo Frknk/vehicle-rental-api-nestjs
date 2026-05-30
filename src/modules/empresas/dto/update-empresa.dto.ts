@@ -10,7 +10,6 @@ import {
 } from 'class-validator';
 
 export class UpdateEmpresaDto {
-
   @IsString()
   @IsOptional()
   @Length(11, 11, {
@@ -51,9 +50,12 @@ export class UpdateEmpresaDto {
   })
   telefono?: string;
 
-  @IsEmail({}, {
-    message: 'El email debe tener un formato válido',
-  })
+  @IsEmail(
+    {},
+    {
+      message: 'El email debe tener un formato válido',
+    },
+  )
   @IsOptional()
   @MaxLength(120, {
     message: 'El email no puede superar los 120 caracteres',

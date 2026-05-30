@@ -9,12 +9,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-import { Role } from './role.entity';
-import { Perfil } from './perfil.entity';
+import { Role } from 'src/modules/roles/entities/role.entity';
+import { Perfil } from 'src/modules/perfiles/entities/perfil.entity';
 
 @Entity('usuarios')
 export class User {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

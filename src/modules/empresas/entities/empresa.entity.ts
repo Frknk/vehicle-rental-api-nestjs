@@ -8,11 +8,10 @@ import {
   JoinColumn,
   RelationId,
 } from 'typeorm';
-import { User } from './user.entity';
+import { User } from 'src/modules/users/entities/user.entity';
 
 @Entity('empresas')
 export class Empresa {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

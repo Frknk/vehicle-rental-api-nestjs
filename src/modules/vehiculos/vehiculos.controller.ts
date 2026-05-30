@@ -34,10 +34,7 @@ export class VehiculosController {
   @Post()
   @Requiere(PermisosCodigo.Vehiculo.Create)
   @HttpCode(HttpStatus.CREATED)
-  async create(
-    @Body() dto: CreateVehiculoDto,
-    @CurrentUser() user: AuthUser,
-  ) {
+  async create(@Body() dto: CreateVehiculoDto, @CurrentUser() user: AuthUser) {
     const data = await this.vehiculosService.create(dto, user);
     return createSuccessResponse(
       data,

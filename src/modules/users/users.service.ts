@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from 'src/database/entities/user.entity';
-import { Role } from 'src/database/entities/role.entity';
+import { User } from 'src/modules/users/entities/user.entity';
+import { Role } from 'src/modules/roles/entities/role.entity';
 import * as bcrypt from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -16,13 +16,13 @@ import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import { RolesService } from '../roles/roles.service';
-import { Perfil } from 'src/database/entities/perfil.entity';
-import { Empresa } from 'src/database/entities/empresa.entity';
+import { Perfil } from 'src/modules/perfiles/entities/perfil.entity';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
 import { FleetScopeService } from 'src/modules/permisos/fleet-scope.service';
+import { EmpleadoSucursal } from 'src/modules/sucursales/entities/empleado-sucursal.entity';
 
 @Injectable()
 export class UsersService {
-
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
@@ -35,6 +35,9 @@ export class UsersService {
 
     @InjectRepository(Empresa)
     private readonly empresaRepository: Repository<Empresa>,
+
+    @InjectRepository(EmpleadoSucursal)
+    private readonly empleadoSucursalRepository: Repository<EmpleadoSucursal>,
 
     private readonly perfilesService: PerfilesService,
     private readonly rolesService: RolesService,
@@ -61,7 +64,7 @@ export class UsersService {
 
   async create(data: Partial<User> | CreateUserDto, actor?: AuthUser) {
     if ('password' in data && data.password) {
-      return this.createFromDto(data as CreateUserDto, actor);
+      return this.createFromDto(data, actor);
     }
 
     const saved = await this.usersRepository.save(data as Partial<User>);
@@ -74,7 +77,9 @@ export class UsersService {
     actor?: AuthUser,
   ): Promise<Role> {
     if (actor?.role === RolesEnum.ADMIN) {
-      const empleadoRole = await this.rolesService.findByName(RolesEnum.EMPLEADO);
+      const empleadoRole = await this.rolesService.findByName(
+        RolesEnum.EMPLEADO,
+      );
       if (!empleadoRole) {
         throw new BadRequestException('El rol EMPLEADO no existe');
       }
@@ -85,13 +90,18 @@ export class UsersService {
       throw new BadRequestException('Debes seleccionar un rol');
     }
 
-    const role = await this.rolesRepository.findOne({ where: { id: dto.roleId } });
+    const role = await this.rolesRepository.findOne({
+      where: { id: dto.roleId },
+    });
     if (!role) {
       throw new NotFoundException(`Rol con ID ${dto.roleId} no encontrado`);
     }
 
     if (actor?.role === RolesEnum.SUPER_ADMIN) {
-      if (role.nombre !== RolesEnum.ADMIN && role.nombre !== RolesEnum.EMPLEADO) {
+      if (
+        role.nombre !== RolesEnum.ADMIN &&
+        role.nombre !== RolesEnum.EMPLEADO
+      ) {
         throw new BadRequestException(
           'Solo puedes crear usuarios con rol ADMIN o EMPLEADO',
         );
@@ -119,7 +129,10 @@ export class UsersService {
   ): Promise<void> {
     const empresa = await this.assertEmpresaExists(empresaId);
 
-    if (empresa.admin_usuario_id && empresa.admin_usuario_id !== excludeUserId) {
+    if (
+      empresa.admin_usuario_id &&
+      empresa.admin_usuario_id !== excludeUserId
+    ) {
       throw new BadRequestException(
         'Esta empresa ya tiene un administrador asignado',
       );
@@ -132,7 +145,7 @@ export class UsersService {
   ): Promise<void> {
     await this.assertEmpresaSinAdmin(empresaId, userId);
     await this.empresaRepository.update(empresaId, {
-      admin_usuario: { id: userId } as User,
+      admin_usuario: { id: userId },
     });
   }
 
@@ -152,6 +165,18 @@ export class UsersService {
     }
 
     const role = await this.resolveRoleForCreate(dto, actor);
+    if (role.nombre === RolesEnum.SUPER_ADMIN) {
+      const count = await this.usersRepository
+        .createQueryBuilder('u')
+        .leftJoin('u.role', 'r')
+        .where('r.nombre = :role', { role: RolesEnum.SUPER_ADMIN })
+        .getCount();
+      if (count > 0) {
+        throw new BadRequestException(
+          'No puede existir más de un ADMIN_GENERAL en el sistema',
+        );
+      }
+    }
     const password_hash = await bcrypt.hash(dto.password, 10);
 
     let empresaId: string | null = null;
@@ -187,7 +212,12 @@ export class UsersService {
 
     await this.perfilesService.createBlankForUser(saved.id, empresaId);
 
-    if (role.nombre === RolesEnum.EMPLEADO && dto.sucursal_id) {
+    if (role.nombre === RolesEnum.EMPLEADO) {
+      if (!dto.sucursal_id) {
+        throw new BadRequestException(
+          'Un EMPLEADO debe tener al menos una sucursal asignada',
+        );
+      }
       await this.assignSucursalToEmpleado(saved.id, dto.sucursal_id, actor);
     }
 
@@ -358,8 +388,7 @@ export class UsersService {
 
     if (
       dto.sucursal_id !== undefined &&
-      (actor.role === RolesEnum.SUPER_ADMIN ||
-        actor.role === RolesEnum.ADMIN)
+      (actor.role === RolesEnum.SUPER_ADMIN || actor.role === RolesEnum.ADMIN)
     ) {
       const targetRole = newRoleName ?? previousRole;
       if (targetRole !== RolesEnum.EMPLEADO) {
@@ -391,6 +420,11 @@ export class UsersService {
     if (!sucursalId) {
       perfil.sucursal = null;
       await this.perfilesRepository.save(perfil);
+      await this.empleadoSucursalRepository
+        .createQueryBuilder()
+        .delete()
+        .where('empleado_id = :empleadoId', { empleadoId: usuarioId })
+        .execute();
       return;
     }
 
@@ -408,6 +442,73 @@ export class UsersService {
 
     perfil.sucursal = sucursal;
     await this.perfilesRepository.save(perfil);
+
+    await this.empleadoSucursalRepository
+      .createQueryBuilder()
+      .delete()
+      .where('empleado_id = :empleadoId', { empleadoId: usuarioId })
+      .execute();
+
+    await this.addSucursalAssignment(usuarioId, sucursal.id, actor);
+  }
+
+  async addSucursalAssignment(
+    usuarioId: string,
+    sucursalId: string,
+    actor: AuthUser,
+  ) {
+    const row = await this.usersRepository.findOne({
+      where: { id: usuarioId },
+      relations: this.userRelations,
+    });
+    const user = this.accessScope.ensureFound(row, 'Usuario no encontrado');
+    this.accessScope.assertUserWritable(actor, user);
+    if (user.role?.nombre !== RolesEnum.EMPLEADO) {
+      throw new BadRequestException(
+        'Solo se pueden asignar sucursales a EMPLEADOS',
+      );
+    }
+
+    const sucursal = await this.fleetScope.resolveSucursalForActor(
+      actor,
+      sucursalId,
+    );
+    const exists = await this.empleadoSucursalRepository.findOne({
+      where: {
+        empleado: { id: usuarioId },
+        sucursal: { id: sucursal.id },
+        esta_activo: true,
+      },
+      relations: { empleado: true, sucursal: true },
+    });
+    if (exists) {
+      throw new BadRequestException(
+        'El empleado ya está asignado a esta sucursal',
+      );
+    }
+
+    const asignacion = this.empleadoSucursalRepository.create({
+      empleado: { id: usuarioId } as User,
+      sucursal,
+      empresa: { id: sucursal.empresa_id } as Empresa,
+      esta_activo: true,
+      fecha_terminacion: null,
+    });
+    return this.empleadoSucursalRepository.save(asignacion);
+  }
+
+  async listSucursalAssignments(usuarioId: string, actor: AuthUser) {
+    const row = await this.usersRepository.findOne({
+      where: { id: usuarioId },
+      relations: this.userRelations,
+    });
+    const user = this.accessScope.ensureFound(row, 'Usuario no encontrado');
+    this.accessScope.assertUserReadable(actor, user);
+    return this.empleadoSucursalRepository.find({
+      where: { empleado: { id: usuarioId }, esta_activo: true },
+      relations: { sucursal: true, empresa: true },
+      order: { fecha_asignacion: 'DESC' },
+    });
   }
 
   async remove(id: string, actor: AuthUser) {

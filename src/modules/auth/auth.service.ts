@@ -9,7 +9,6 @@ import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
-
   constructor(
     private readonly usersService: UsersService,
     private readonly rolesService: RolesService,
@@ -17,30 +16,18 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-
-    const exists = await this.usersService.findByEmail(
-      dto.email,
-    );
+    const exists = await this.usersService.findByEmail(dto.email);
 
     if (exists) {
-      throw new BadRequestException(
-        'El email ya existe',
-      );
+      throw new BadRequestException('El email ya existe');
     }
 
-    const password_hash = await bcrypt.hash(
-      dto.password,
-      10,
-    );
+    const password_hash = await bcrypt.hash(dto.password, 10);
 
-    const role = await this.rolesService.findByName(
-      RolesEnum.CLIENTE,
-    );
+    const role = await this.rolesService.findByName(RolesEnum.CLIENTE);
 
     if (!role) {
-      throw new BadRequestException(
-        'El rol no existe',
-      );
+      throw new BadRequestException('El rol no existe');
     }
 
     const user = await this.usersService.create({
@@ -56,15 +43,10 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-
-    const user = await this.usersService.findByEmail(
-      dto.email,
-    );
+    const user = await this.usersService.findByEmail(dto.email);
 
     if (!user) {
-      throw new BadRequestException(
-        'Credenciales inválidas',
-      );
+      throw new BadRequestException('Credenciales inválidas');
     }
 
     const passwordMatch = await bcrypt.compare(
@@ -73,9 +55,7 @@ export class AuthService {
     );
 
     if (!passwordMatch) {
-      throw new BadRequestException(
-        'Credenciales inválidas',
-      );
+      throw new BadRequestException('Credenciales inválidas');
     }
 
     await this.usersService.updateLastLogin(user.id);
@@ -88,9 +68,7 @@ export class AuthService {
       empresaId: user.perfil?.empresa?.id ?? null,
     };
 
-    const token = await this.jwtService.signAsync(
-      payload,
-    );
+    const token = await this.jwtService.signAsync(payload);
 
     const { password_hash, ...userWithoutPassword } = user;
 

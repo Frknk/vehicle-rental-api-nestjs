@@ -34,10 +34,7 @@ export class SucursalesController {
   @Post()
   @Requiere(PermisosCodigo.Sucursal.Create)
   @HttpCode(HttpStatus.CREATED)
-  async create(
-    @Body() dto: CreateSucursalDto,
-    @CurrentUser() user: AuthUser,
-  ) {
+  async create(@Body() dto: CreateSucursalDto, @CurrentUser() user: AuthUser) {
     const data = await this.sucursalesService.create(dto, user);
     return createSuccessResponse(
       data,

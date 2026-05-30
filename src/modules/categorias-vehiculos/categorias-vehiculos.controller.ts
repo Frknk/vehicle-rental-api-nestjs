@@ -28,9 +28,7 @@ import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
 @Controller('categorias-vehiculos')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class CategoriasVehiculosController {
-  constructor(
-    private readonly categoriasService: CategoriasVehiculosService,
-  ) {}
+  constructor(private readonly categoriasService: CategoriasVehiculosService) {}
 
   @Post()
   @Requiere(PermisosCodigo.CategoriaVehiculo.Create)

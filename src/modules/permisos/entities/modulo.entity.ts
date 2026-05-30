@@ -9,7 +9,6 @@ import { Permiso } from './permiso.entity';
 
 @Entity('modulos')
 export class Modulo {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

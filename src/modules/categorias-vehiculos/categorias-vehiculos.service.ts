@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CategoriaVehiculo } from 'src/database/entities/categoria-vehiculo.entity';
+import { CategoriaVehiculo } from 'src/modules/categorias-vehiculos/entities/categoria-vehiculo.entity';
 import { CreateCategoriaVehiculoDto } from './dto/create-categoria-vehiculo.dto';
 import { UpdateCategoriaVehiculoDto } from './dto/update-categoria-vehiculo.dto';
 import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';

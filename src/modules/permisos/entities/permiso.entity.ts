@@ -8,11 +8,10 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { Modulo } from './modulo.entity';
-import { Role } from './role.entity';
+import { Role } from 'src/modules/roles/entities/role.entity';
 
 @Entity('permisos')
 export class Permiso {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

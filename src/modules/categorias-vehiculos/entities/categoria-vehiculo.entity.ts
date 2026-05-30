@@ -6,7 +6,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Vehiculo } from './vehiculo.entity';
+import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
 
 @Entity('categorias_vehiculos')
 export class CategoriaVehiculo {

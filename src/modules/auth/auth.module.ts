@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule, type JwtModuleOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -10,11 +11,15 @@ import { RolesModule } from '../roles/roles.module';
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
-    JwtModule.register({
-      secret: 'SUPER_SECRET',
-      signOptions: {
-        expiresIn: '1d',
-      },
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        ({
+          secret: config.get<string>('JWT_SECRET') ?? 'fallback_dev_secret',
+          signOptions: {
+            expiresIn: config.get<string>('JWT_EXPIRES') ?? '1d',
+          },
+        }) as JwtModuleOptions,
     }),
     UsersModule,
     RolesModule,

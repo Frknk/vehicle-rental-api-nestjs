@@ -1,8 +1,8 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Vehiculo } from 'src/database/entities/vehiculo.entity';
-import { CategoriaVehiculo } from 'src/database/entities/categoria-vehiculo.entity';
+import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
+import { CategoriaVehiculo } from 'src/modules/categorias-vehiculos/entities/categoria-vehiculo.entity';
 import { CreateVehiculoDto } from './dto/create-vehiculo.dto';
 import { UpdateVehiculoDto } from './dto/update-vehiculo.dto';
 import { VehiculosQueryDto } from './dto/vehiculos-query.dto';
@@ -11,6 +11,7 @@ import { FleetScopeService } from 'src/modules/permisos/fleet-scope.service';
 import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import { VehiculoEstado } from './enum/vehiculo-estado.enum';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
 
 @Injectable()
 export class VehiculosService {
@@ -62,6 +63,7 @@ export class VehiculosService {
     const vehiculo = this.vehiculoRepository.create({
       categoria: { id: dto.categoria_id } as CategoriaVehiculo,
       sucursal_actual: sucursal,
+      empresa: { id: sucursal.empresa_id } as Empresa,
       placa: dto.placa.trim().toUpperCase(),
       marca: dto.marca,
       modelo: dto.modelo,
@@ -80,10 +82,7 @@ export class VehiculosService {
     return this.vehiculoRepository.save(vehiculo);
   }
 
-  async findAll(
-    query: VehiculosQueryDto | undefined,
-    actor?: AuthUser | null,
-  ) {
+  async findAll(query: VehiculosQueryDto | undefined, actor?: AuthUser | null) {
     const page = Number(query?.page) || 1;
     const limit = Number(query?.limit) || 10;
     const skip = (page - 1) * limit;
@@ -136,6 +135,9 @@ export class VehiculosService {
         actor,
         dto.sucursal_actual_id,
       );
+      vehiculo.empresa = {
+        id: vehiculo.sucursal_actual.empresa_id,
+      } as Empresa;
     }
 
     if (dto.categoria_id) {
@@ -143,11 +145,7 @@ export class VehiculosService {
       vehiculo.categoria = { id: dto.categoria_id } as CategoriaVehiculo;
     }
 
-    const {
-      sucursal_actual_id: _s,
-      categoria_id: _c,
-      ...rest
-    } = dto;
+    const { sucursal_actual_id: _s, categoria_id: _c, ...rest } = dto;
 
     if (rest.placa) {
       rest.placa = rest.placa.trim().toUpperCase();

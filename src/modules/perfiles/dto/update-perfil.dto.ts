@@ -12,7 +12,6 @@ import {
 } from 'class-validator';
 
 export class UpdatePerfilDto {
-
   @IsUUID('4', {
     message: 'El empresa_id debe ser un UUID válido',
   })
@@ -59,21 +58,20 @@ export class UpdatePerfilDto {
   })
   telefono?: string;
 
-  @IsDateString({}, {
-    message: 'La fecha de nacimiento debe ser válida',
-  })
+  @IsDateString(
+    {},
+    {
+      message: 'La fecha de nacimiento debe ser válida',
+    },
+  )
   @IsOptional()
   fecha_nacimiento?: string;
 
   @IsString()
   @IsOptional()
-  @IsIn(
-    ['MASCULINO', 'FEMENINO', 'OTRO'],
-    {
-      message:
-        'El género debe ser MASCULINO, FEMENINO u OTRO',
-    },
-  )
+  @IsIn(['MASCULINO', 'FEMENINO', 'OTRO'], {
+    message: 'El género debe ser MASCULINO, FEMENINO u OTRO',
+  })
   genero?: string;
 
   @IsString()
@@ -86,9 +84,12 @@ export class UpdatePerfilDto {
   })
   direccion?: string;
 
-  @IsUrl({}, {
-    message: 'La foto debe ser una URL válida',
-  })
+  @IsUrl(
+    {},
+    {
+      message: 'La foto debe ser una URL válida',
+    },
+  )
   @IsOptional()
   foto_url?: string;
 

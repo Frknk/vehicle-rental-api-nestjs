@@ -39,7 +39,11 @@ export class EmpresaController {
     @CurrentUser() user: AuthUser,
   ) {
     const data = await this.empresaService.create(createEmpresaDto, user);
-    return createSuccessResponse(data, 'Empresa creada correctamente', HttpStatus.CREATED);
+    return createSuccessResponse(
+      data,
+      'Empresa creada correctamente',
+      HttpStatus.CREATED,
+    );
   }
 
   @Get()

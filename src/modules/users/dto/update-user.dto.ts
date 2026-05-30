@@ -11,69 +11,55 @@ import {
 import { Transform } from 'class-transformer';
 
 export class UpdateUserDto {
-
-  // Email
   @IsString()
-  @IsEmail({}, {
-    message: 'El email debe tener un formato válido',
-  })
   @IsOptional()
+  @IsEmail(
+    {},
+    { message: 'El correo electrónico debe tener un formato válido' },
+  )
   @MaxLength(120, {
-    message: 'El email no puede superar los 120 caracteres',
+    message: 'El correo electrónico no puede superar los 120 caracteres',
   })
   email?: string;
 
-  // Password
   @IsString()
   @IsOptional()
-  @MinLength(8, {
-    message: 'La contraseña debe tener al menos 8 caracteres',
-  })
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
   @MaxLength(50, {
     message: 'La contraseña no puede superar los 50 caracteres',
   })
-  @Matches(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/,
-    {
-      message:
-        'La contraseña debe contener mayúsculas, minúsculas y números',
-    },
-  )
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
+    message:
+      'La contraseña debe contener al menos una mayúscula, una minúscula y un número',
+  })
   password?: string;
 
-  // Rol
   @Transform(({ value }) => (value === '' ? undefined : value))
-  @IsUUID('all', {
-    message: 'El roleId debe ser un UUID válido',
-  })
+  @IsUUID('all', { message: 'El ID del rol debe ser un formato válido (UUID)' })
   @IsOptional()
   roleId?: string;
 
+  @IsBoolean({ message: 'El estado activo debe ser Verdadero o Falso' })
+  @IsOptional()
+  esta_activo?: boolean;
+
+  @IsBoolean({
+    message: 'El estado de perfil completado debe ser Verdadero o Falso',
+  })
+  @IsOptional()
+  perfil_completado?: boolean;
+
   @Transform(({ value }) => (value === '' ? undefined : value))
   @IsUUID('all', {
-    message: 'El empresa_id debe ser un UUID válido',
+    message: 'El ID de la empresa debe ser un formato válido (UUID)',
   })
   @IsOptional()
   empresa_id?: string;
 
   @Transform(({ value }) => (value === '' ? undefined : value))
   @IsUUID('all', {
-    message: 'El sucursal_id debe ser un UUID válido',
+    message: 'El ID de la sucursal debe ser un formato válido (UUID)',
   })
   @IsOptional()
   sucursal_id?: string;
-
-  // Estado usuario
-  @IsBoolean({
-    message: 'esta_activo debe ser boolean',
-  })
-  @IsOptional()
-  esta_activo?: boolean;
-
-  // Perfil completado
-  @IsBoolean({
-    message: 'perfil_completado debe ser boolean',
-  })
-  @IsOptional()
-  perfil_completado?: boolean;
 }

@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Perfil } from 'src/database/entities/perfil.entity';
-import { User } from 'src/database/entities/user.entity';
-import { Empresa } from 'src/database/entities/empresa.entity';
-import { Sucursal } from 'src/database/entities/sucursal.entity';
+import { Perfil } from 'src/modules/perfiles/entities/perfil.entity';
+import { User } from 'src/modules/users/entities/user.entity';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
+import { Sucursal } from 'src/modules/sucursales/entities/sucursal.entity';
 import { CreatePerfilDto } from './dto/create-perfil.dto';
 import { UpdatePerfilDto } from './dto/update-perfil.dto';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
@@ -18,7 +18,6 @@ import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 
 @Injectable()
 export class PerfilesService {
-
   constructor(
     @InjectRepository(Perfil)
     private readonly perfilesRepository: Repository<Perfil>,
@@ -34,6 +33,16 @@ export class PerfilesService {
 
     private readonly accessScope: AccessScopeService,
   ) {}
+
+  private isPerfilCompleto(perfil: Perfil): boolean {
+    return Boolean(
+      perfil.nombres?.trim() &&
+      perfil.apellidos?.trim() &&
+      perfil.telefono?.trim() &&
+      perfil.direccion?.trim() &&
+      perfil.dni?.trim(),
+    );
+  }
 
   async createBlankForUser(
     usuarioId: string,
@@ -62,7 +71,9 @@ export class PerfilesService {
         where: { id: empresaId },
       });
       if (!empresa) {
-        throw new NotFoundException(`Empresa con ID ${empresaId} no encontrada`);
+        throw new NotFoundException(
+          `Empresa con ID ${empresaId} no encontrada`,
+        );
       }
     }
 
@@ -100,7 +111,9 @@ export class PerfilesService {
     });
 
     if (!user) {
-      throw new NotFoundException(`Usuario con ID ${dto.usuario_id} no encontrado`);
+      throw new NotFoundException(
+        `Usuario con ID ${dto.usuario_id} no encontrado`,
+      );
     }
 
     const existing = await this.perfilesRepository.findOne({
@@ -117,7 +130,9 @@ export class PerfilesService {
         where: { id: dto.empresa_id },
       });
       if (!empresa) {
-        throw new NotFoundException(`Empresa con ID ${dto.empresa_id} no encontrada`);
+        throw new NotFoundException(
+          `Empresa con ID ${dto.empresa_id} no encontrada`,
+        );
       }
     }
 
@@ -140,7 +155,7 @@ export class PerfilesService {
     const saved = await this.perfilesRepository.save(perfil);
 
     await this.usersRepository.update(dto.usuario_id, {
-      perfil_completado: true,
+      perfil_completado: this.isPerfilCompleto(saved),
     });
 
     return this.findOne(saved.id);
@@ -154,7 +169,20 @@ export class PerfilesService {
       .leftJoinAndSelect('perfil.empresa', 'empresa');
 
     // Regla: ADMIN y EMPLEADO solo ven su propio perfil.
-    if (actor.role === RolesEnum.ADMIN || actor.role === RolesEnum.EMPLEADO) {
+    if (actor.role === RolesEnum.ADMIN) {
+      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      qb.where(
+        '(perfil.usuario_id = :usuarioId OR (role.nombre = :empleadoRole AND empresa.id = :empresaId))',
+        {
+          usuarioId: actor.id,
+          empleadoRole: RolesEnum.EMPLEADO,
+          empresaId,
+        },
+      );
+    } else if (
+      actor.role === RolesEnum.EMPLEADO ||
+      actor.role === RolesEnum.CLIENTE
+    ) {
       qb.where('perfil.usuario_id = :usuarioId', { usuarioId: actor.id });
     }
 
@@ -193,7 +221,11 @@ export class PerfilesService {
     });
   }
 
-  async update(id: string, dto: UpdatePerfilDto, actor: AuthUser): Promise<Perfil> {
+  async update(
+    id: string,
+    dto: UpdatePerfilDto,
+    actor: AuthUser,
+  ): Promise<Perfil> {
     const perfil = await this.findOne(id, actor);
     this.accessScope.assertPerfilWritable(actor, perfil);
 
@@ -226,7 +258,9 @@ export class PerfilesService {
           where: { id: dto.empresa_id },
         });
         if (!empresa) {
-          throw new NotFoundException(`Empresa con ID ${dto.empresa_id} no encontrada`);
+          throw new NotFoundException(
+            `Empresa con ID ${dto.empresa_id} no encontrada`,
+          );
         }
         perfil.empresa = empresa;
       }
@@ -249,7 +283,7 @@ export class PerfilesService {
     await this.perfilesRepository.save(perfil);
 
     await this.usersRepository.update(perfil.usuario_id, {
-      perfil_completado: true,
+      perfil_completado: this.isPerfilCompleto(perfil),
     });
 
     return this.findOne(perfil.id, actor);

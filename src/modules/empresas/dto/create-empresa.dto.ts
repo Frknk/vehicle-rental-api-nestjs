@@ -11,7 +11,6 @@ import {
 } from 'class-validator';
 
 export class CreateEmpresaDto {
-
   // RUC Perú: 11 dígitos
   @IsString()
   @IsNotEmpty({
@@ -65,9 +64,12 @@ export class CreateEmpresaDto {
   telefono: string;
 
   // Correo corporativo
-  @IsEmail({}, {
-    message: 'El email debe tener un formato válido',
-  })
+  @IsEmail(
+    {},
+    {
+      message: 'El email debe tener un formato válido',
+    },
+  )
   @IsNotEmpty({
     message: 'El email es requerido',
   })

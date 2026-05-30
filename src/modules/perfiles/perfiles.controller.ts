@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Patch,
-  Param,
-  Body,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { PerfilesService } from './perfiles.service';
 import { UpdatePerfilDto } from './dto/update-perfil.dto';
 import { createSuccessResponse } from 'src/common/responses/success.response';
@@ -20,7 +13,6 @@ import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
 @Controller('perfiles')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class PerfilesController {
-
   constructor(private readonly perfilesService: PerfilesService) {}
 
   @Get()

@@ -23,7 +23,7 @@ export function createPaginationResponse<T>(
 ): PaginationResponse<T> {
   const { page, limit, total } = metaInput;
   const totalPages = Math.ceil(total / limit) || 0;
-  
+
   return {
     status,
     message,

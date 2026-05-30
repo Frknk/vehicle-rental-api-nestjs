@@ -13,7 +13,6 @@ import {
 } from 'class-validator';
 
 export class CreatePerfilDto {
-
   @IsUUID('4', {
     message: 'El usuario_id debe ser un UUID válido',
   })
@@ -73,22 +72,21 @@ export class CreatePerfilDto {
   telefono?: string;
 
   // Fecha nacimiento
-  @IsDateString({}, {
-    message: 'La fecha de nacimiento debe ser válida',
-  })
+  @IsDateString(
+    {},
+    {
+      message: 'La fecha de nacimiento debe ser válida',
+    },
+  )
   @IsOptional()
   fecha_nacimiento?: string;
 
   // Género controlado
   @IsString()
   @IsOptional()
-  @IsIn(
-    ['MASCULINO', 'FEMENINO', 'OTRO'],
-    {
-      message:
-        'El género debe ser MASCULINO, FEMENINO u OTRO',
-    },
-  )
+  @IsIn(['MASCULINO', 'FEMENINO', 'OTRO'], {
+    message: 'El género debe ser MASCULINO, FEMENINO u OTRO',
+  })
   genero?: string;
 
   // Dirección
@@ -103,9 +101,12 @@ export class CreatePerfilDto {
   direccion?: string;
 
   // URL foto
-  @IsUrl({}, {
-    message: 'La foto debe ser una URL válida',
-  })
+  @IsUrl(
+    {},
+    {
+      message: 'La foto debe ser una URL válida',
+    },
+  )
   @IsOptional()
   foto_url?: string;
 

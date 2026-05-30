@@ -9,9 +9,9 @@ import {
   UpdateDateColumn,
   RelationId,
 } from 'typeorm';
-import { Empresa } from './empresa.entity';
-import { Vehiculo } from './vehiculo.entity';
-import { Perfil } from './perfil.entity';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
+import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
+import { Perfil } from 'src/modules/perfiles/entities/perfil.entity';
 
 @Entity('sucursales')
 export class Sucursal {
@@ -39,6 +39,30 @@ export class Sucursal {
 
   @Column({ type: 'varchar', length: 120, nullable: true })
   email: string | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 18,
+    scale: 15,
+    nullable: true,
+  })
+  longitud: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 18,
+    scale: 15,
+    nullable: true,
+  })
+  latitud: number | null;
+
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    default: null,
+  })
+  foto_sucursal: string | null;
 
   @Column({ type: 'bit', default: true })
   esta_activa: boolean;

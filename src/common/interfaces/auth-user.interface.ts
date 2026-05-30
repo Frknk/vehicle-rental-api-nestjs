@@ -7,6 +7,7 @@ export interface AuthUser {
   role: RolesEnum;
   empresaId: string | null;
   sucursalId: string | null;
+  sucursalIds?: string[];
   permissions: string[];
 }
 

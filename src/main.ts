@@ -12,13 +12,15 @@ async function bootstrap() {
   });
 
   // Configurar ValidationPipe con transformación automática
-  app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,
-    transform: true,
-    transformOptions: {
-      enableImplicitConversion: true,
-    },
-  }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true,
+      },
+    }),
+  );
 
   // Registrar el filtro de excepciones global
   app.useGlobalFilters(new HttpExceptionFilter());

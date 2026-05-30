@@ -6,8 +6,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
-import { Sucursal } from 'src/database/entities/sucursal.entity';
-import { Vehiculo } from 'src/database/entities/vehiculo.entity';
+import { Sucursal } from 'src/modules/sucursales/entities/sucursal.entity';
+import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
+import { EmpleadoSucursal } from 'src/modules/sucursales/entities/empleado-sucursal.entity';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { AccessScopeService } from './access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
@@ -21,10 +22,16 @@ export class FleetScopeService {
     @InjectRepository(Vehiculo)
     private readonly vehiculoRepository: Repository<Vehiculo>,
 
+    @InjectRepository(EmpleadoSucursal)
+    private readonly empleadoSucursalRepository: Repository<EmpleadoSucursal>,
+
     private readonly accessScope: AccessScopeService,
   ) {}
 
   requireSucursalAsignada(actor: AuthUser): string {
+    if (actor.sucursalIds?.length) {
+      return actor.sucursalIds[0];
+    }
     if (!actor.sucursalId) {
       throw new ForbiddenException(
         'Debes tener una sucursal asignada en tu perfil',
@@ -38,7 +45,10 @@ export class FleetScopeService {
       where: { id },
       relations: { empresa: true },
     });
-    return this.accessScope.ensureFound(row, `Sucursal con ID ${id} no encontrada`);
+    return this.accessScope.ensureFound(
+      row,
+      `Sucursal con ID ${id} no encontrada`,
+    );
   }
 
   async findVehiculoOrFail(id: string): Promise<Vehiculo> {
@@ -49,7 +59,10 @@ export class FleetScopeService {
         sucursal_actual: { empresa: true },
       },
     });
-    return this.accessScope.ensureFound(row, `Vehículo con ID ${id} no encontrado`);
+    return this.accessScope.ensureFound(
+      row,
+      `Vehículo con ID ${id} no encontrado`,
+    );
   }
 
   assertSucursalReadable(
@@ -65,7 +78,12 @@ export class FleetScopeService {
     }
 
     if (actor.role === RolesEnum.ADMIN || actor.role === RolesEnum.EMPLEADO) {
-      if (actor.empresaId === empresaId) return;
+      if (actor.role === RolesEnum.ADMIN && actor.empresaId === empresaId)
+        return;
+      if (actor.role === RolesEnum.EMPLEADO) {
+        const assignedIds = actor.sucursalIds ?? [];
+        if (assignedIds.includes(sucursal.id)) return;
+      }
     }
 
     throw new ForbiddenException('No tienes acceso a esta sucursal');
@@ -91,8 +109,7 @@ export class FleetScopeService {
     if (this.accessScope.isSuperAdmin(actor)) return;
 
     const sucursal = vehiculo.sucursal_actual;
-    const empresaId =
-      sucursal?.empresa_id ?? sucursal?.empresa?.id ?? null;
+    const empresaId = sucursal?.empresa_id ?? sucursal?.empresa?.id ?? null;
 
     if (actor.role === RolesEnum.ADMIN) {
       if (actor.empresaId && actor.empresaId === empresaId) return;
@@ -101,9 +118,19 @@ export class FleetScopeService {
 
     if (actor.role === RolesEnum.EMPLEADO) {
       const sucursalId = vehiculo.sucursal_actual_id ?? sucursal?.id;
-      if (actor.sucursalId && actor.sucursalId === sucursalId) return;
+      const assignedIds = actor.sucursalIds ?? [];
+      if (
+        assignedIds.length &&
+        sucursalId &&
+        assignedIds.includes(sucursalId)
+      ) {
+        if (vehiculo.estado === 'DISPONIBLE') return;
+        throw new ForbiddenException(
+          'Solo puedes ver vehículos disponibles en tus sucursales',
+        );
+      }
       throw new ForbiddenException(
-        'Solo puedes ver vehículos de tu sucursal asignada',
+        'Solo puedes ver vehículos de tus sucursales asignadas',
       );
     }
 
@@ -143,9 +170,7 @@ export class FleetScopeService {
     if (!this.accessScope.isSuperAdmin(actor)) {
       const empresaId = this.accessScope.requireEmpresaAsignada(actor);
       if (sucursal.empresa_id !== empresaId) {
-        throw new ForbiddenException(
-          'La sucursal no pertenece a tu empresa',
-        );
+        throw new ForbiddenException('La sucursal no pertenece a tu empresa');
       }
     }
 
@@ -186,8 +211,19 @@ export class FleetScopeService {
     if (this.accessScope.isSuperAdmin(actor)) return;
 
     if (actor.role === RolesEnum.ADMIN || actor.role === RolesEnum.EMPLEADO) {
-      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
-      qb.andWhere(`${alias}.empresa_id = :empresaId`, { empresaId });
+      if (actor.role === RolesEnum.ADMIN) {
+        const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+        qb.andWhere(`${alias}.empresa_id = :empresaId`, { empresaId });
+      } else {
+        const assignedIds = actor.sucursalIds ?? [];
+        if (!assignedIds.length) {
+          qb.andWhere('1 = 0');
+          return;
+        }
+        qb.andWhere(`${alias}.id IN (:...sucursalIds)`, {
+          sucursalIds: assignedIds,
+        });
+      }
       return;
     }
 
@@ -215,9 +251,16 @@ export class FleetScopeService {
     }
 
     if (actor.role === RolesEnum.EMPLEADO) {
-      const sucursalId = this.requireSucursalAsignada(actor);
-      qb.andWhere(`${alias}.sucursal_actual_id = :sucursalId`, {
-        sucursalId,
+      const sucursalIds = actor.sucursalIds ?? [];
+      if (!sucursalIds.length) {
+        qb.andWhere('1 = 0');
+        return;
+      }
+      qb.andWhere(`${alias}.sucursal_actual_id IN (:...sucursalIds)`, {
+        sucursalIds,
+      });
+      qb.andWhere(`${alias}.estado = :estadoDisponible`, {
+        estadoDisponible: 'DISPONIBLE',
       });
       return;
     }
@@ -250,12 +293,14 @@ export class FleetScopeService {
 
     if (filters.empresa_id) {
       // CLIENTE o Invitado (actor nulo) puede filtrar por cualquier empresa (catálogo público)
-      if (actor && !this.accessScope.isSuperAdmin(actor) && actor.role !== RolesEnum.CLIENTE) {
+      if (
+        actor &&
+        !this.accessScope.isSuperAdmin(actor) &&
+        actor.role !== RolesEnum.CLIENTE
+      ) {
         const empresaId = this.accessScope.requireEmpresaAsignada(actor);
         if (filters.empresa_id !== empresaId) {
-          throw new ForbiddenException(
-            'No puedes filtrar por otra empresa',
-          );
+          throw new ForbiddenException('No puedes filtrar por otra empresa');
         }
       }
       qb.andWhere(`${sucursalAlias}.empresa_id = :filterEmpresaId`, {
@@ -275,5 +320,15 @@ export class FleetScopeService {
       );
     }
     return sucursal;
+  }
+
+  async getSucursalIdsForEmpleado(empleadoId: string): Promise<string[]> {
+    const rows = await this.empleadoSucursalRepository.find({
+      where: { empleado: { id: empleadoId }, esta_activo: true },
+      relations: { sucursal: true },
+    });
+    return rows
+      .map((r) => r.sucursal_id ?? r.sucursal?.id)
+      .filter((id): id is string => !!id);
   }
 }

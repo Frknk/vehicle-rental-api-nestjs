@@ -1,22 +1,29 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { AuthUser, JwtPayload } from 'src/common/interfaces/auth-user.interface';
+import {
+  AuthUser,
+  JwtPayload,
+} from 'src/common/interfaces/auth-user.interface';
 import { PermisosService } from 'src/modules/permisos/permisos.service';
 import { UsersService } from 'src/modules/users/users.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
+import { FleetScopeService } from 'src/modules/permisos/fleet-scope.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-
   constructor(
     private readonly usersService: UsersService,
     private readonly permisosService: PermisosService,
+    private readonly fleetScope: FleetScopeService,
+    private readonly configService: ConfigService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: 'SUPER_SECRET',
+      secretOrKey:
+        configService.get<string>('JWT_SECRET') ?? 'fallback_dev_secret',
     });
   }
 
@@ -28,7 +35,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     const roleName = (user.role?.nombre ?? payload.role) as RolesEnum;
-    const permissions = await this.permisosService.getCodigosByRoleName(roleName);
+    const permissions =
+      await this.permisosService.getCodigosByRoleName(roleName);
+    const sucursalIds =
+      roleName === RolesEnum.EMPLEADO
+        ? await this.fleetScope.getSucursalIdsForEmpleado(user.id)
+        : [];
 
     return {
       id: user.id,
@@ -36,7 +48,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       roleId: user.role?.id ?? payload.roleId,
       role: roleName,
       empresaId: user.perfil?.empresa?.id ?? payload.empresaId ?? null,
-      sucursalId: user.perfil?.sucursal?.id ?? payload.sucursalId ?? null,
+      sucursalId:
+        sucursalIds[0] ??
+        user.perfil?.sucursal?.id ??
+        payload.sucursalId ??
+        null,
+      sucursalIds,
       permissions,
     };
   }

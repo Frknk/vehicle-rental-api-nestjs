@@ -8,14 +8,16 @@ import {
 } from 'class-validator';
 
 export class RegisterDto {
-
   @IsString()
   @IsNotEmpty({
     message: 'El email es obligatorio',
   })
-  @IsEmail({}, {
-    message: 'Debe ingresar un email válido',
-  })
+  @IsEmail(
+    {},
+    {
+      message: 'Debe ingresar un email válido',
+    },
+  )
   @MaxLength(120, {
     message: 'El email no puede superar los 120 caracteres',
   })
@@ -31,12 +33,8 @@ export class RegisterDto {
   @MaxLength(50, {
     message: 'La contraseña no puede superar los 50 caracteres',
   })
-  @Matches(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/,
-    {
-      message:
-        'La contraseña debe contener mayúsculas, minúsculas y números',
-    },
-  )
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/, {
+    message: 'La contraseña debe contener mayúsculas, minúsculas y números',
+  })
   password: string;
 }

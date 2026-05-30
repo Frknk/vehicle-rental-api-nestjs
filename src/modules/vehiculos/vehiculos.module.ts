@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Vehiculo } from 'src/database/entities/vehiculo.entity';
-import { CategoriaVehiculo } from 'src/database/entities/categoria-vehiculo.entity';
+import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
+import { CategoriaVehiculo } from 'src/modules/categorias-vehiculos/entities/categoria-vehiculo.entity';
 import { VehiculosService } from './vehiculos.service';
 import { VehiculosController } from './vehiculos.controller';
 

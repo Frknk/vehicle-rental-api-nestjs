@@ -7,14 +7,16 @@ import {
 } from 'class-validator';
 
 export class LoginDto {
-
   @IsString()
   @IsNotEmpty({
     message: 'El email es obligatorio',
   })
-  @IsEmail({}, {
-    message: 'Debe ingresar un email válido',
-  })
+  @IsEmail(
+    {},
+    {
+      message: 'Debe ingresar un email válido',
+    },
+  )
   @MaxLength(120, {
     message: 'El email no puede superar los 120 caracteres',
   })

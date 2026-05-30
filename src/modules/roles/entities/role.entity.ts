@@ -6,11 +6,10 @@ import {
   ManyToMany,
   JoinTable,
 } from 'typeorm';
-import { Permiso } from './permiso.entity';
+import { Permiso } from 'src/modules/permisos/entities/permiso.entity';
 
 @Entity('roles')
 export class Role {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -23,10 +22,24 @@ export class Role {
 
   @Column({
     type: 'varchar',
+    length: 30,
+    unique: true,
+    nullable: true,
+  })
+  codigo: string | null;
+
+  @Column({
+    type: 'varchar',
     length: 255,
     nullable: true,
   })
   descripcion: string | null;
+
+  @Column({
+    type: 'int',
+    default: 1,
+  })
+  nivel_permiso: number;
 
   @CreateDateColumn({
     type: 'datetime2',

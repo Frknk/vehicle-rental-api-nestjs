@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Modulo } from 'src/database/entities/modulo.entity';
-import { Permiso } from 'src/database/entities/permiso.entity';
-import { Role } from 'src/database/entities/role.entity';
+import { Modulo } from 'src/modules/permisos/entities/modulo.entity';
+import { Permiso } from 'src/modules/permisos/entities/permiso.entity';
+import { Role } from 'src/modules/roles/entities/role.entity';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import {
   MODULOS_SEED,
@@ -13,7 +13,6 @@ import {
 
 @Injectable()
 export class PermisosService {
-
   constructor(
     @InjectRepository(Modulo)
     private readonly modulosRepository: Repository<Modulo>,
@@ -93,7 +92,11 @@ export class PermisosService {
     return PERMISOS_POR_ROL[roleName] ?? [];
   }
 
-  roleHasPermission(roleName: string, codigos: string[], granted: string[]): boolean {
+  roleHasPermission(
+    roleName: string,
+    codigos: string[],
+    granted: string[],
+  ): boolean {
     if (roleName === RolesEnum.SUPER_ADMIN) {
       return true;
     }

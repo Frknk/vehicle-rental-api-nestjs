@@ -12,7 +12,6 @@ import { PermisosService } from 'src/modules/permisos/permisos.service';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
-
   constructor(
     private readonly reflector: Reflector,
     private readonly permisosService: PermisosService,

@@ -11,9 +11,9 @@ import {
   RelationId,
 } from 'typeorm';
 
-import { User } from './user.entity';
-import { Empresa } from './empresa.entity';
-import { Sucursal } from './sucursal.entity';
+import { User } from 'src/modules/users/entities/user.entity';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
+import { Sucursal } from 'src/modules/sucursales/entities/sucursal.entity';
 
 @Entity('perfiles')
 @Index('UQ_perfiles_dni_not_null', ['dni'], {
@@ -21,7 +21,6 @@ import { Sucursal } from './sucursal.entity';
   where: '[dni] IS NOT NULL',
 })
 export class Perfil {
-
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

@@ -8,8 +8,9 @@ import {
   UpdateDateColumn,
   RelationId,
 } from 'typeorm';
-import { CategoriaVehiculo } from './categoria-vehiculo.entity';
-import { Sucursal } from './sucursal.entity';
+import { CategoriaVehiculo } from 'src/modules/categorias-vehiculos/entities/categoria-vehiculo.entity';
+import { Sucursal } from 'src/modules/sucursales/entities/sucursal.entity';
+import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
 import { VehiculoEstado } from 'src/modules/vehiculos/enum/vehiculo-estado.enum';
 import { TransmisionVehiculo } from 'src/modules/vehiculos/enum/transmision-vehiculo.enum';
 import { CombustibleVehiculo } from 'src/modules/vehiculos/enum/combustible-vehiculo.enum';
@@ -19,7 +20,9 @@ export class Vehiculo {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ManyToOne(() => CategoriaVehiculo, (c) => c.vehiculos, { onDelete: 'NO ACTION' })
+  @ManyToOne(() => CategoriaVehiculo, (c) => c.vehiculos, {
+    onDelete: 'NO ACTION',
+  })
   @JoinColumn({ name: 'categoria_id' })
   categoria: CategoriaVehiculo;
 
@@ -32,6 +35,13 @@ export class Vehiculo {
 
   @RelationId((vehiculo: Vehiculo) => vehiculo.sucursal_actual)
   sucursal_actual_id: string;
+
+  @ManyToOne(() => Empresa, { onDelete: 'NO ACTION' })
+  @JoinColumn({ name: 'empresa_id' })
+  empresa: Empresa;
+
+  @RelationId((vehiculo: Vehiculo) => vehiculo.empresa)
+  empresa_id: string;
 
   @Column({ type: 'varchar', length: 15, unique: true })
   placa: string;
