@@ -22,6 +22,13 @@ export class PerfilesController {
     return createSuccessResponse(data, 'Perfiles obtenidos correctamente');
   }
 
+  @Get('me')
+  @Requiere(PermisosCodigo.Perfil.View)
+  async findMyProfile(@CurrentUser() user: AuthUser) {
+    const data = await this.perfilesService.findOne(user.id, user);
+    return createSuccessResponse(data, 'Perfil obtenido correctamente');
+  }
+
   @Get(':id')
   @Requiere(PermisosCodigo.Perfil.View)
   async findOne(

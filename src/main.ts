@@ -1,30 +1,118 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+import {
+  Logger,
+  ValidationPipe,
+} from '@nestjs/common';
+
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: ['log', 'error', 'warn', 'debug', 'verbose'],
+  });
+
+  app.useBodyParser('json', { limit: '50mb' });
+
+  // =========================================
+  // CORS
+  // =========================================
 
   app.enableCors({
     origin: process.env.CORS_ORIGIN ?? 'http://localhost:4200',
     credentials: true,
   });
 
-  // Configurar ValidationPipe con transformación automática
+  // =========================================
+  // VALIDATION PIPE
+  // =========================================
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       transform: true,
+
       transformOptions: {
         enableImplicitConversion: true,
+      },
+
+      forbidNonWhitelisted: true,
+
+      validationError: {
+        target: false,
+        value: true,
       },
     }),
   );
 
-  // Registrar el filtro de excepciones global
+  // =========================================
+  // FILTRO GLOBAL DE EXCEPCIONES
+  // =========================================
+
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  await app.listen(process.env.PORT ?? 3000);
+  // =========================================
+  // LOGS DE TODAS LAS PETICIONES
+  // =========================================
+
+  app.use((req: any, res: any, next: any) => {
+
+    const start = Date.now();
+
+    console.log('\n');
+    console.log('========================================');
+    console.log(`📥 REQUEST`);
+    console.log('========================================');
+
+    console.log(`🌐 Método: ${req.method}`);
+    console.log(`📌 URL: ${req.originalUrl}`);
+
+    console.log(`📦 Body:`);
+    console.log(req.body);
+
+    console.log(`📋 Params:`);
+    console.log(req.params);
+
+    console.log(`🔎 Query:`);
+    console.log(req.query);
+
+    console.log(`🧾 Headers:`);
+    console.log(req.headers);
+
+    res.on('finish', () => {
+
+      const duration = Date.now() - start;
+
+      console.log('----------------------------------------');
+
+      console.log(`📤 RESPONSE`);
+
+      console.log(`✅ Status: ${res.statusCode}`);
+
+      console.log(`⏱️ Tiempo: ${duration}ms`);
+
+      console.log('========================================');
+      console.log('\n');
+
+    });
+
+    next();
+  });
+
+  // =========================================
+  // INICIAR SERVIDOR
+  // =========================================
+
+  const port = process.env.PORT ?? 3000;
+
+  await app.listen(port);
+
+  const logger = new Logger('Bootstrap');
+
+  logger.log(`🚀 Servidor ejecutándose en puerto ${port}`);
+
 }
+
 bootstrap();

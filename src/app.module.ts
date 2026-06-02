@@ -11,6 +11,7 @@ import { PermisosModule } from './modules/permisos/permisos.module';
 import { SucursalesModule } from './modules/sucursales/sucursales.module';
 import { CategoriasVehiculosModule } from './modules/categorias-vehiculos/categorias-vehiculos.module';
 import { VehiculosModule } from './modules/vehiculos/vehiculos.module';
+import { DocumentosIdentidadModule } from './modules/documentos-identidad/documentos-identidad.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
 import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
@@ -47,6 +48,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     SucursalesModule,
     CategoriasVehiculosModule,
     VehiculosModule,
+    DocumentosIdentidadModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

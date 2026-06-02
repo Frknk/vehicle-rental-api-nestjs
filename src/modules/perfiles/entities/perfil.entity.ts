@@ -113,6 +113,15 @@ export class Perfil {
   })
   cargo: string | null;
 
+  @Column({ type: 'bit', default: false })
+  dni_validado: boolean;
+
+  @Column({ type: 'bit', default: false })
+  perfil_validado: boolean;
+
+  @Column({ type: 'bit', default: false })
+  puede_alquilar: boolean;
+
   @CreateDateColumn({
     type: 'datetime2',
     name: 'fecha_creacion',
