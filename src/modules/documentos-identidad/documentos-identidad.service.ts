@@ -133,8 +133,8 @@ export class DocumentosIdentidadService {
 
   private async validarLicencia(doc: DocumentoIdentidad): Promise<void> {
     try {
-      const apiKey = this.configService.get<string>('API_PE');
-      const url = `https://api.json.pe/api/licencia?dni=${doc.dni_extraido}`;
+      const apiKey = this.configService.get<string>('API_KEY_C2');
+      const url = `https://api2.consultadatos.com/api/dni/${doc.dni_extraido}`;
       const response = await firstValueFrom(
         this.httpService.get(url, {
           headers: { Authorization: `Bearer ${apiKey}` },
