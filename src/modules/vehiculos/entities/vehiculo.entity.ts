@@ -86,6 +86,17 @@ export class Vehiculo {
   @Column({ type: 'varchar', length: 255, nullable: true })
   foto_url: string | null;
 
+  @Column({
+    type: 'nvarchar',
+    length: 'max',
+    nullable: true,
+    transformer: {
+      to: (value: object | null) => (value ? JSON.stringify(value) : null),
+      from: (value: string | null) => (value ? JSON.parse(value) : null),
+    },
+  })
+  soat_vigente: object | null;
+
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;
 

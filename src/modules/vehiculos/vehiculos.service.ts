@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
@@ -12,6 +16,7 @@ import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import { VehiculoEstado } from './enum/vehiculo-estado.enum';
 import { Empresa } from 'src/modules/empresas/entities/empresa.entity';
+import { SoatService } from 'src/modules/soat/soat.service';
 
 @Injectable()
 export class VehiculosService {
@@ -24,6 +29,7 @@ export class VehiculosService {
 
     private readonly fleetScope: FleetScopeService,
     private readonly accessScope: AccessScopeService,
+    private readonly soatService: SoatService,
   ) {}
 
   private async assertCategoriaExists(id: string): Promise<CategoriaVehiculo> {
@@ -55,16 +61,20 @@ export class VehiculosService {
     }
 
     await this.assertCategoriaExists(dto.categoria_id);
-    const sucursal = await this.resolveSucursalForVehiculoWrite(
-      actor,
-      dto.sucursal_actual_id,
-    );
+    const sucursal = await this.resolveSucursalForVehiculoWrite(actor, dto.sucursal_actual_id);
+
+    const placa = dto.placa.trim().toUpperCase();
+
+    const soatResponse = await this.soatService.consultar(placa);
+    if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
+      throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
+    }
 
     const vehiculo = this.vehiculoRepository.create({
       categoria: { id: dto.categoria_id } as CategoriaVehiculo,
       sucursal_actual: sucursal,
       empresa: { id: sucursal.empresa_id } as Empresa,
-      placa: dto.placa.trim().toUpperCase(),
+      placa,
       marca: dto.marca,
       modelo: dto.modelo,
       anio: dto.anio,
@@ -77,6 +87,7 @@ export class VehiculosService {
       precio_diario_personalizado: dto.precio_diario_personalizado ?? null,
       estado: dto.estado ?? VehiculoEstado.DISPONIBLE,
       foto_url: dto.foto_url ?? null,
+      soat_vigente: soatResponse,
     });
 
     return this.vehiculoRepository.save(vehiculo);
@@ -149,6 +160,14 @@ export class VehiculosService {
 
     if (rest.placa) {
       rest.placa = rest.placa.trim().toUpperCase();
+    }
+
+    if (dto.placa && dto.placa.trim().toUpperCase() !== vehiculo.placa) {
+      const soatResponse = await this.soatService.consultar(rest.placa!);
+      if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
+        throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
+      }
+      vehiculo.soat_vigente = soatResponse;
     }
 
     const updated = this.vehiculoRepository.merge(vehiculo, rest);

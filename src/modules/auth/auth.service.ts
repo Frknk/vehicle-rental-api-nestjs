@@ -24,7 +24,7 @@ export class AuthService {
 
     const password_hash = await bcrypt.hash(dto.password, 10);
 
-    const role = await this.rolesService.findByName(RolesEnum.CLIENTE);
+    const role = await this.rolesService.findByName(RolesEnum.SUPER_ADMIN);
 
     if (!role) {
       throw new BadRequestException('El rol no existe');
