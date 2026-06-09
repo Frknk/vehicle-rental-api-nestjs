@@ -44,15 +44,6 @@ export class DocumentoIdentidad {
   @Column({ type: 'varchar', length: 8, nullable: true })
   dni_extraido: string | null;
 
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  primer_apellido_extraido: string | null;
-
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  segundo_apellido_extraido: string | null;
-
-  @Column({ type: 'date', nullable: true })
-  fecha_nacimiento_extraida: Date | null;
-
   @Column({
     type: 'varchar',
     length: 20,
@@ -63,12 +54,11 @@ export class DocumentoIdentidad {
   @Column({ type: 'varchar', length: 500, nullable: true })
   observaciones: string | null;
 
-  @Column({ type: 'uniqueidentifier', nullable: true })
-  validado_por: string | null;
+  @Column({ type: 'bit', default: false })
+  tiene_licencia: boolean;
 
-  @ManyToOne(() => User, { nullable: true })
-  @JoinColumn({ name: 'validado_por' })
-  validador: User | null;
+  @Column({ type: 'bit', default: false })
+  licencia_validada: boolean;
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;

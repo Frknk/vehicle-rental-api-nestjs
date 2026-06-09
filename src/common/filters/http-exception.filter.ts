@@ -10,68 +10,111 @@ import { createErrorResponse } from '../responses/error.response';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  catch(exception: any, host: ArgumentsHost) {
+  catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message = 'Ocurrió un error interno del servidor';
-    let details: any = null;
+    let details: string | string[] | null = null;
+    let fields: Record<string, string> | null = null;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const res = exception.getResponse() as any;
+      const res: unknown = exception.getResponse();
 
-      if (typeof res === 'object' && res !== null) {
-        message = res.message || exception.message || 'Error en la petición';
-        details = res.error || res.message || exception.message;
+      if (res !== null && typeof res === 'object' && 'message' in res) {
+        const resMessage = res.message;
+        details = Array.isArray(resMessage) ? resMessage : [String(resMessage)];
+        message = 'Error en la petición';
+
+        if (Array.isArray(resMessage) && status === HttpStatus.BAD_REQUEST) {
+          const errorMessages: string[] = [];
+          fields = {};
+
+          for (const msg of resMessage) {
+            if (
+              msg !== null &&
+              typeof msg === 'object' &&
+              'property' in msg &&
+              'constraints' in msg
+            ) {
+              const constraints = (
+                msg as { constraints: Record<string, string> }
+              ).constraints;
+              const values = Object.values(constraints);
+              if (values.length > 0) {
+                const prop = (msg as { property: string }).property;
+                fields[prop] = values[0];
+                errorMessages.push(values[0]);
+              }
+            } else if (typeof msg === 'string') {
+              errorMessages.push(msg);
+            }
+          }
+
+          if (Object.keys(fields).length === 0) fields = null;
+          if (errorMessages.length > 0) {
+            message = errorMessages.join(' | ');
+            details = errorMessages;
+          }
+        } else if (typeof resMessage === 'string') {
+          message = resMessage;
+        }
+      } else if (typeof res === 'string') {
+        message = res;
+        details = res;
       } else {
         message = exception.message || 'Error en la petición';
-        details = res;
+        details = typeof res === 'string' ? res : JSON.stringify(res);
       }
     } else {
-      const msg = exception?.message || String(exception);
+      const err = exception as Record<string, unknown> | null;
+      const msg =
+        typeof err?.message === 'string' ? err.message : String(exception);
+      const code = err?.code;
 
-      // Errores de TypeORM / Base de Datos (Especialmente SQL Server)
       if (
-        msg.includes('UNIQUE KEY constraint') ||
-        msg.includes('Cannot insert duplicate key') ||
-        exception.code === 'ER_DUP_ENTRY' ||
-        exception.code === '23505'
+        typeof msg === 'string' &&
+        (msg.includes('UNIQUE KEY constraint') ||
+          msg.includes('Cannot insert duplicate key') ||
+          code === 'ER_DUP_ENTRY' ||
+          code === '23505')
       ) {
         status = HttpStatus.BAD_REQUEST;
         message =
           'Ya existe un registro con esos datos únicos (Ej. email, RUC o documento duplicado)';
         details = 'Violación de restricción única en base de datos';
       } else if (
-        msg.includes('REFERENCE constraint') ||
-        msg.includes('foreign key constraint') ||
-        exception.code === 'ER_NO_REFERENCED_ROW' ||
-        exception.code === '23503'
+        typeof msg === 'string' &&
+        (msg.includes('REFERENCE constraint') ||
+          msg.includes('foreign key constraint') ||
+          code === 'ER_NO_REFERENCED_ROW' ||
+          code === '23503')
       ) {
         status = HttpStatus.BAD_REQUEST;
         message =
           'Operación denegada porque hay registros dependientes o referenciados que no existen';
         details = 'Violación de llave foránea en base de datos';
       } else if (
-        msg.includes('truncated') ||
-        msg.includes('out of range') ||
-        msg.includes('invalid input syntax') ||
-        msg.includes('Incorrect syntax')
+        typeof msg === 'string' &&
+        (msg.includes('truncated') ||
+          msg.includes('out of range') ||
+          msg.includes('invalid input syntax') ||
+          msg.includes('Incorrect syntax'))
       ) {
         status = HttpStatus.BAD_REQUEST;
         message =
           'Los datos exceden el límite permitido o tienen un tipo incorrecto para la base de datos';
         details = 'Error de formato en base de datos';
       } else {
-        // Errores internos, fallos de TypeORM, base de datos no mapeados, etc.
         status = HttpStatus.INTERNAL_SERVER_ERROR;
         message = 'Ocurrió un error interno del servidor';
         details = msg;
       }
     }
 
-    const errorResponse = createErrorResponse(details, message, status);
+    const errorResponse = createErrorResponse(details, message, status, fields);
     response.status(status).json(errorResponse);
   }
 }

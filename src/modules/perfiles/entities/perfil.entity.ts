@@ -63,7 +63,13 @@ export class Perfil {
     type: 'varchar',
     length: 100,
   })
-  apellidos: string;
+  apellido_paterno: string;
+
+  @Column({
+    type: 'varchar',
+    length: 100,
+  })
+  apellido_materno: string;
 
   @Column({
     type: 'varchar',

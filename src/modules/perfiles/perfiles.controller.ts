@@ -8,12 +8,16 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { Requiere } from 'src/common/decorators/requiere.decorator';
 import { PermisosCodigo } from 'src/modules/permisos/constants/permisos.constants';
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
+import { DocumentosIdentidadService } from 'src/modules/documentos-identidad/documentos-identidad.service';
 import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
 
 @Controller('perfiles')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 export class PerfilesController {
-  constructor(private readonly perfilesService: PerfilesService) {}
+  constructor(
+    private readonly perfilesService: PerfilesService,
+    private readonly documentosService: DocumentosIdentidadService,
+  ) {}
 
   @Get()
   @Requiere(PermisosCodigo.Perfil.View)
@@ -25,8 +29,16 @@ export class PerfilesController {
   @Get('me')
   @Requiere(PermisosCodigo.Perfil.View)
   async findMyProfile(@CurrentUser() user: AuthUser) {
-    const data = await this.perfilesService.findOne(user.id, user);
-    return createSuccessResponse(data, 'Perfil obtenido correctamente');
+    const perfil = await this.perfilesService.findOne(user.id, user);
+    const docs = await this.documentosService.obtenerDocumentos(user);
+    const validacion = this.perfilesService.obtenerEstadoValidacion(
+      perfil,
+      docs,
+    );
+    return createSuccessResponse(
+      { ...perfil, validacion },
+      'Perfil obtenido correctamente',
+    );
   }
 
   @Get(':id')
@@ -36,7 +48,12 @@ export class PerfilesController {
     @CurrentUser() user: AuthUser,
   ) {
     const data = await this.perfilesService.findOne(id, user);
-    return createSuccessResponse(data, 'Perfil obtenido correctamente');
+    const docs = await this.documentosService.obtenerDocumentos(user);
+    const validacion = this.perfilesService.obtenerEstadoValidacion(data, docs);
+    return createSuccessResponse(
+      { ...data, validacion },
+      'Perfil obtenido correctamente',
+    );
   }
 
   @Patch(':id')

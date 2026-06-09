@@ -10,6 +10,7 @@ import {
   IsIn,
   IsUrl,
 } from 'class-validator';
+import { IsAdult } from 'src/common/validators/is-adult.validator';
 
 export class UpdatePerfilDto {
   @IsUUID('4', {
@@ -31,12 +32,22 @@ export class UpdatePerfilDto {
   @IsString()
   @IsOptional()
   @MinLength(2, {
-    message: 'Los apellidos deben tener mínimo 2 caracteres',
+    message: 'El apellido paterno debe tener mínimo 2 caracteres',
   })
   @MaxLength(100, {
-    message: 'Los apellidos no pueden superar los 100 caracteres',
+    message: 'El apellido paterno no puede superar los 100 caracteres',
   })
-  apellidos?: string;
+  apellido_paterno?: string;
+
+  @IsString()
+  @IsOptional()
+  @MinLength(2, {
+    message: 'El apellido materno debe tener mínimo 2 caracteres',
+  })
+  @MaxLength(100, {
+    message: 'El apellido materno no puede superar los 100 caracteres',
+  })
+  apellido_materno?: string;
 
   @IsString()
   @IsOptional()
@@ -64,6 +75,9 @@ export class UpdatePerfilDto {
       message: 'La fecha de nacimiento debe ser válida',
     },
   )
+  @IsAdult({
+    message: 'Debe ser mayor de 18 años',
+  })
   @IsOptional()
   fecha_nacimiento?: string;
 

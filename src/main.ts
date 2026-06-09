@@ -1,15 +1,11 @@
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import {
-  Logger,
-  ValidationPipe,
-} from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
-
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   });
@@ -58,7 +54,6 @@ async function bootstrap() {
   // =========================================
 
   app.use((req: any, res: any, next: any) => {
-
     const start = Date.now();
 
     console.log('\n');
@@ -82,7 +77,6 @@ async function bootstrap() {
     console.log(req.headers);
 
     res.on('finish', () => {
-
       const duration = Date.now() - start;
 
       console.log('----------------------------------------');
@@ -95,7 +89,6 @@ async function bootstrap() {
 
       console.log('========================================');
       console.log('\n');
-
     });
 
     next();
@@ -112,7 +105,6 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
   logger.log(`🚀 Servidor ejecutándose en puerto ${port}`);
-
 }
 
 bootstrap();

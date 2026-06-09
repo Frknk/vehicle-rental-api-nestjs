@@ -15,6 +15,7 @@ import { UpdatePerfilDto } from './dto/update-perfil.dto';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
+import { DocumentoIdentidad } from 'src/modules/documentos-identidad/entities/documento-identidad.entity';
 
 @Injectable()
 export class PerfilesService {
@@ -37,7 +38,7 @@ export class PerfilesService {
   private isPerfilCompleto(perfil: Perfil): boolean {
     return Boolean(
       perfil.nombres?.trim() &&
-      perfil.apellidos?.trim() &&
+      perfil.apellido_paterno?.trim() &&
       perfil.telefono?.trim() &&
       perfil.direccion?.trim() &&
       perfil.dni?.trim(),
@@ -97,7 +98,8 @@ export class PerfilesService {
     const perfil = this.perfilesRepository.create({
       usuario_id: usuarioId,
       nombres: '',
-      apellidos: '',
+      apellido_paterno: '',
+      apellido_materno: '',
       empresa,
       sucursal,
     });
@@ -139,7 +141,8 @@ export class PerfilesService {
     const perfil = this.perfilesRepository.create({
       usuario_id: dto.usuario_id,
       nombres: dto.nombres ?? '',
-      apellidos: dto.apellidos ?? '',
+      apellido_paterno: dto.apellido_paterno ?? '',
+      apellido_materno: dto.apellido_materno ?? '',
       dni: dto.dni ?? null,
       telefono: dto.telefono ?? null,
       fecha_nacimiento: dto.fecha_nacimiento
@@ -267,7 +270,10 @@ export class PerfilesService {
     }
 
     if (dto.nombres !== undefined) perfil.nombres = dto.nombres;
-    if (dto.apellidos !== undefined) perfil.apellidos = dto.apellidos;
+    if (dto.apellido_paterno !== undefined)
+      perfil.apellido_paterno = dto.apellido_paterno;
+    if (dto.apellido_materno !== undefined)
+      perfil.apellido_materno = dto.apellido_materno;
     if (dto.dni !== undefined) perfil.dni = dto.dni;
     if (dto.telefono !== undefined) perfil.telefono = dto.telefono;
     if (dto.fecha_nacimiento !== undefined) {
@@ -287,5 +293,68 @@ export class PerfilesService {
     });
 
     return this.findOne(perfil.id, actor);
+  }
+
+  obtenerEstadoValidacion(
+    perfil: Perfil,
+    docs: DocumentoIdentidad[],
+  ): {
+    mensajes: string[];
+    progreso_perfil: number;
+    progreso_docs: number;
+    progreso_total: number;
+  } {
+    const mensajes: string[] = [];
+
+    const camposPerfil = [
+      perfil.nombres,
+      perfil.apellido_paterno,
+      perfil.apellido_materno,
+      perfil.dni,
+      perfil.telefono,
+      perfil.direccion,
+    ];
+    const llenos = camposPerfil.filter((f) => f?.trim()).length;
+    const progresoPerfil = Math.round((llenos / camposPerfil.length) * 100);
+
+    const frontalAprobado = docs.some(
+      (d) =>
+        d.tipo_documento === 'DNI_FRONTAL' &&
+        d.estado_validacion === 'APROBADO',
+    );
+    const reversoAprobado = docs.some(
+      (d) =>
+        d.tipo_documento === 'DNI_REVERSO' &&
+        d.estado_validacion === 'APROBADO',
+    );
+    const licenciaOk = docs.some(
+      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.tiene_licencia === true,
+    );
+    const licenciaValidada = docs.some(
+      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.licencia_validada === true,
+    );
+
+    let progresoDocs = 0;
+    if (frontalAprobado) progresoDocs += 40;
+    if (reversoAprobado) progresoDocs += 40;
+    if (licenciaOk && licenciaValidada) progresoDocs += 20;
+
+    if (!frontalAprobado)
+      mensajes.push('Debe subir y validar el frontal de su DNI');
+    if (!reversoAprobado)
+      mensajes.push('Debe subir y validar el reverso de su DNI');
+    if (frontalAprobado && licenciaValidada && !licenciaOk) {
+      mensajes.push('Usted no cuenta con una licencia de conducir');
+    }
+    if (frontalAprobado && !licenciaValidada) {
+      mensajes.push('No se ha podido validar su licencia de conducir');
+    }
+
+    return {
+      mensajes,
+      progreso_perfil: progresoPerfil,
+      progreso_docs: progresoDocs,
+      progreso_total: Math.round(progresoPerfil * 0.5 + progresoDocs * 0.5),
+    };
   }
 }

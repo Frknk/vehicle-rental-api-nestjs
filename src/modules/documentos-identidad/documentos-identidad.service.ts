@@ -3,8 +3,11 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { HttpService } from '@nestjs/axios';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { firstValueFrom } from 'rxjs';
 import { createWorker } from 'tesseract.js';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -23,6 +26,8 @@ export class DocumentosIdentidadService {
     private readonly docsRepository: Repository<DocumentoIdentidad>,
     @InjectRepository(Perfil)
     private readonly perfilesRepository: Repository<Perfil>,
+    private readonly httpService: HttpService,
+    private readonly configService: ConfigService,
   ) {}
 
   async subir(
@@ -82,14 +87,20 @@ export class DocumentosIdentidadService {
     }
   }
 
-  private async validarDocumento(doc: DocumentoIdentidad, text: string): Promise<void> {
+  private async validarDocumento(
+    doc: DocumentoIdentidad,
+    text: string,
+  ): Promise<void> {
     if (doc.tipo_documento === 'DNI_REVERSO') {
-      const tieneUbicacion = /\b(Departamento|Provincia|Distrito)\b/i.test(text);
+      const tieneUbicacion = /\b(Departamento|Provincia|Distrito)\b/i.test(
+        text,
+      );
       if (tieneUbicacion) {
         doc.estado_validacion = 'APROBADO';
       } else {
         doc.estado_validacion = 'RECHAZADO';
-        doc.observaciones = 'No se encontraron campos Departamento, Provincia o Distrito';
+        doc.observaciones =
+          'No se encontraron campos Departamento, Provincia o Distrito';
       }
       return;
     }
@@ -117,6 +128,27 @@ export class DocumentosIdentidadService {
     }
 
     doc.estado_validacion = 'APROBADO';
+    await this.validarLicencia(doc);
+  }
+
+  private async validarLicencia(doc: DocumentoIdentidad): Promise<void> {
+    try {
+      const apiKey = this.configService.get<string>('API_PE');
+      const url = `https://api.json.pe/api/licencia?dni=${doc.dni_extraido}`;
+      const response = await firstValueFrom(
+        this.httpService.get(url, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+        }),
+      );
+
+      const body = response.data;
+      doc.tiene_licencia =
+        typeof body === 'boolean' ? body : body?.tiene_licencia === true;
+      doc.licencia_validada = true;
+    } catch {
+      doc.tiene_licencia = false;
+      doc.licencia_validada = false;
+    }
   }
 
   async obtenerDocumentos(actor: AuthUser): Promise<DocumentoIdentidad[]> {
@@ -133,9 +165,7 @@ export class DocumentosIdentidadService {
     const doc = await this.docsRepository.findOne({ where: { id } });
     if (!doc) throw new NotFoundException('Documento no encontrado');
     if (doc.usuario_id !== actor.id) {
-      throw new ForbiddenException(
-        'No tienes permiso para ver este documento',
-      );
+      throw new ForbiddenException('No tienes permiso para ver este documento');
     }
     return doc;
   }
@@ -143,14 +173,12 @@ export class DocumentosIdentidadService {
   async validarManual(
     id: string,
     dto: ValidarDocumentoDto,
-    actor: AuthUser,
   ): Promise<DocumentoIdentidad> {
     const doc = await this.docsRepository.findOne({ where: { id } });
     if (!doc) throw new NotFoundException('Documento no encontrado');
 
     doc.estado_validacion = dto.estado_validacion as any;
     doc.observaciones = dto.observaciones ?? null;
-    doc.validado_por = actor.id;
 
     if (dto.estado_validacion === 'APROBADO') {
       await this.perfilesRepository.update(
@@ -166,9 +194,7 @@ export class DocumentosIdentidadService {
     return this.docsRepository.save(doc);
   }
 
-  async obtenerEstadoValidacion(
-    actor: AuthUser,
-  ): Promise<{
+  async obtenerEstadoValidacion(actor: AuthUser): Promise<{
     dni_validado: boolean;
     perfil_validado: boolean;
     puede_alquilar: boolean;
@@ -196,13 +222,21 @@ export class DocumentosIdentidadService {
     });
 
     const frontalAprobado = docs.some(
-      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.estado_validacion === 'APROBADO',
+      (d) =>
+        d.tipo_documento === 'DNI_FRONTAL' &&
+        d.estado_validacion === 'APROBADO',
     );
     const reversoAprobado = docs.some(
-      (d) => d.tipo_documento === 'DNI_REVERSO' && d.estado_validacion === 'APROBADO',
+      (d) =>
+        d.tipo_documento === 'DNI_REVERSO' &&
+        d.estado_validacion === 'APROBADO',
     );
 
-    if (frontalAprobado && reversoAprobado) {
+    const tieneLicencia = docs.some(
+      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.tiene_licencia === true,
+    );
+
+    if (frontalAprobado && reversoAprobado && tieneLicencia) {
       await this.perfilesRepository.update(
         { usuario_id: usuarioId },
         {
@@ -214,7 +248,9 @@ export class DocumentosIdentidadService {
     }
   }
 
-  private async resolveImageInput(url: string): Promise<string | Buffer | null> {
+  private async resolveImageInput(
+    url: string,
+  ): Promise<string | Buffer | null> {
     if (url.startsWith('data:')) {
       const base64Data = url.split(',')[1];
       if (!base64Data) return null;
