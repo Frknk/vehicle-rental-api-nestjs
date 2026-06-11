@@ -36,15 +36,23 @@ export class SoatService {
 
     try {
       const response = await firstValueFrom(
-        this.httpService.post(url, { placa }, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        }),
+        this.httpService.post(
+          url,
+          { placa },
+          {
+            headers: { Authorization: `Bearer ${apiKey}` },
+          },
+        ),
       );
 
       const body = response.data;
 
       if (!body || typeof body !== 'object') {
-        return { success: false, message: 'Error al consultar SOAT', data: null };
+        return {
+          success: false,
+          message: 'Error al consultar SOAT',
+          data: null,
+        };
       }
 
       return {

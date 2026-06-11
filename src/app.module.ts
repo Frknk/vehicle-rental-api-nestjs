@@ -13,6 +13,14 @@ import { CategoriasVehiculosModule } from './modules/categorias-vehiculos/catego
 import { VehiculosModule } from './modules/vehiculos/vehiculos.module';
 import { DocumentosIdentidadModule } from './modules/documentos-identidad/documentos-identidad.module';
 import { SoatModule } from './modules/soat/soat.module';
+import { AlquileresModule } from './modules/alquileres/alquileres.module';
+import { ServiciosAdicionalesModule } from './modules/servicios-adicionales/servicios-adicionales.module';
+import { InspeccionesModule } from './modules/inspecciones/inspecciones.module';
+import { PagosModule } from './modules/pagos/pagos.module';
+import { IncidenciasModule } from './modules/incidencias/incidencias.module';
+import { DanosModule } from './modules/danos/danos.module';
+import { CalificacionesModule } from './modules/calificaciones/calificaciones.module';
+import { ClientesBloqueadosModule } from './modules/clientes-bloqueados/clientes-bloqueados.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
 import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
@@ -51,6 +59,14 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     VehiculosModule,
     DocumentosIdentidadModule,
     SoatModule,
+    AlquileresModule,
+    ServiciosAdicionalesModule,
+    InspeccionesModule,
+    PagosModule,
+    IncidenciasModule,
+    DanosModule,
+    CalificacionesModule,
+    ClientesBloqueadosModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

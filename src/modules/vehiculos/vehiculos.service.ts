@@ -61,14 +61,17 @@ export class VehiculosService {
     }
 
     await this.assertCategoriaExists(dto.categoria_id);
-    const sucursal = await this.resolveSucursalForVehiculoWrite(actor, dto.sucursal_actual_id);
+    const sucursal = await this.resolveSucursalForVehiculoWrite(
+      actor,
+      dto.sucursal_actual_id,
+    );
 
     const placa = dto.placa.trim().toUpperCase();
 
-    const soatResponse = await this.soatService.consultar(placa);
-    if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
-      throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
-    }
+    // const soatResponse = await this.soatService.consultar(placa);
+    // if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
+    //   throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
+    // }
 
     const vehiculo = this.vehiculoRepository.create({
       categoria: { id: dto.categoria_id } as CategoriaVehiculo,
@@ -87,7 +90,7 @@ export class VehiculosService {
       precio_diario_personalizado: dto.precio_diario_personalizado ?? null,
       estado: dto.estado ?? VehiculoEstado.DISPONIBLE,
       foto_url: dto.foto_url ?? null,
-      soat_vigente: soatResponse,
+      // soat_vigente: soatResponse,
     });
 
     return this.vehiculoRepository.save(vehiculo);
@@ -162,13 +165,13 @@ export class VehiculosService {
       rest.placa = rest.placa.trim().toUpperCase();
     }
 
-    if (dto.placa && dto.placa.trim().toUpperCase() !== vehiculo.placa) {
-      const soatResponse = await this.soatService.consultar(rest.placa!);
-      if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
-        throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
-      }
-      vehiculo.soat_vigente = soatResponse;
-    }
+    // if (dto.placa && dto.placa.trim().toUpperCase() !== vehiculo.placa) {
+    //   const soatResponse = await this.soatService.consultar(rest.placa!);
+    //   if (!soatResponse.success || !soatResponse.data || soatResponse.data.estado !== 'ACTIVO') {
+    //     throw new BadRequestException('El SOAT de la placa ingresada no está activo o no se pudo verificar');
+    //   }
+    //   vehiculo.soat_vigente = soatResponse;
+    // }
 
     const updated = this.vehiculoRepository.merge(vehiculo, rest);
     return this.vehiculoRepository.save(updated);

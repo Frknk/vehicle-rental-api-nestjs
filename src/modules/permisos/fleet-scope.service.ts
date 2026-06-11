@@ -9,6 +9,7 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Sucursal } from 'src/modules/sucursales/entities/sucursal.entity';
 import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
 import { EmpleadoSucursal } from 'src/modules/sucursales/entities/empleado-sucursal.entity';
+import { Alquiler } from 'src/modules/alquileres/entities/alquiler.entity';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { AccessScopeService } from './access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
@@ -330,5 +331,112 @@ export class FleetScopeService {
     return rows
       .map((r) => r.sucursal_id ?? r.sucursal?.id)
       .filter((id): id is string => !!id);
+  }
+
+  applyAlquilerListScope(
+    qb: SelectQueryBuilder<Alquiler>,
+    actor: AuthUser | null | undefined,
+    alias = 'alquiler',
+  ): void {
+    if (!actor) {
+      qb.andWhere('1 = 0');
+      return;
+    }
+
+    if (actor.role === RolesEnum.CLIENTE) {
+      qb.andWhere(`${alias}.cliente_id = :clienteId`, { clienteId: actor.id });
+      return;
+    }
+
+    if (this.accessScope.isSuperAdmin(actor)) return;
+
+    if (actor.role === RolesEnum.ADMIN) {
+      // Filtrar por empresa a través de las sucursales del vehículo
+      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      qb.andWhere(
+        `(${alias}.sucursal_recojo_id IN (SELECT s.id FROM sucursales s WHERE s.empresa_id = :empresaId)
+          OR ${alias}.sucursal_devolucion_id IN (SELECT s2.id FROM sucursales s2 WHERE s2.empresa_id = :empresaId))`,
+        { empresaId },
+      );
+      return;
+    }
+
+    if (actor.role === RolesEnum.EMPLEADO) {
+      const sucursalIds = actor.sucursalIds ?? [];
+      if (!sucursalIds.length) {
+        qb.andWhere('1 = 0');
+        return;
+      }
+      qb.andWhere(
+        `(${alias}.sucursal_recojo_id IN (:...sucursalIds) OR ${alias}.sucursal_devolucion_id IN (:...sucursalIds))`,
+        { sucursalIds },
+      );
+      return;
+    }
+
+    qb.andWhere('1 = 0');
+  }
+
+  applyIncidenciaListScope(
+    qb: SelectQueryBuilder<any>,
+    actor: AuthUser | null | undefined,
+    alias = 'incidencia',
+  ): void {
+    if (!actor) {
+      qb.andWhere('1 = 0');
+      return;
+    }
+    if (this.accessScope.isSuperAdmin(actor)) return;
+
+    if (actor.role === RolesEnum.CLIENTE) {
+      // Cliente solo ve incidencias de sus propios alquileres
+      qb.innerJoin(
+        'Alquiler',
+        'a_inc',
+        `${alias}.alquiler_id = a_inc.id`,
+      ).andWhere('a_inc.cliente_id = :clienteId', { clienteId: actor.id });
+      return;
+    }
+
+    if (actor.role === RolesEnum.ADMIN) {
+      const empresaId = this.accessScope.requireEmpresaAsignada(actor);
+      qb.innerJoin(
+        'Alquiler',
+        'a_inc2',
+        `${alias}.alquiler_id = a_inc2.id`,
+      ).andWhere(
+        `(a_inc2.sucursal_recojo_id IN (SELECT s.id FROM sucursales s WHERE s.empresa_id = :empresaId)
+            OR a_inc2.sucursal_devolucion_id IN (SELECT s2.id FROM sucursales s2 WHERE s2.empresa_id = :empresaId))`,
+        { empresaId },
+      );
+      return;
+    }
+
+    if (actor.role === RolesEnum.EMPLEADO) {
+      const sucursalIds = actor.sucursalIds ?? [];
+      if (!sucursalIds.length) {
+        qb.andWhere('1 = 0');
+        return;
+      }
+      qb.innerJoin(
+        'Alquiler',
+        'a_inc3',
+        `${alias}.alquiler_id = a_inc3.id`,
+      ).andWhere(
+        `(a_inc3.sucursal_recojo_id IN (:...sucursalIds) OR a_inc3.sucursal_devolucion_id IN (:...sucursalIds))`,
+        { sucursalIds },
+      );
+      return;
+    }
+
+    qb.andWhere('1 = 0');
+  }
+
+  applyDanoListScope(
+    qb: SelectQueryBuilder<any>,
+    actor: AuthUser | null | undefined,
+    alias = 'dano',
+  ): void {
+    this.applyIncidenciaListScope(qb, actor, alias);
   }
 }

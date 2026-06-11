@@ -7,7 +7,10 @@ import { VehiculosController } from './vehiculos.controller';
 import { SoatModule } from 'src/modules/soat/soat.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Vehiculo, CategoriaVehiculo]), SoatModule],
+  imports: [
+    TypeOrmModule.forFeature([Vehiculo, CategoriaVehiculo]),
+    SoatModule,
+  ],
   controllers: [VehiculosController],
   providers: [VehiculosService],
   exports: [VehiculosService],
