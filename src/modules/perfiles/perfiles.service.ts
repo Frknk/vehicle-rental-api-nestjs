@@ -15,7 +15,7 @@ import { UpdatePerfilDto } from './dto/update-perfil.dto';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
-import { DocumentoIdentidad } from 'src/modules/documentos-identidad/entities/documento-identidad.entity';
+import { DocumentoUsuario } from 'src/modules/documentos-usuario/entities/documento-usuario.entity';
 
 @Injectable()
 export class PerfilesService {
@@ -34,16 +34,6 @@ export class PerfilesService {
 
     private readonly accessScope: AccessScopeService,
   ) {}
-
-  private isPerfilCompleto(perfil: Perfil): boolean {
-    return Boolean(
-      perfil.nombres?.trim() &&
-      perfil.apellido_paterno?.trim() &&
-      perfil.telefono?.trim() &&
-      perfil.direccion?.trim() &&
-      perfil.dni?.trim(),
-    );
-  }
 
   async createBlankForUser(
     usuarioId: string,
@@ -151,15 +141,10 @@ export class PerfilesService {
       genero: dto.genero ?? null,
       direccion: dto.direccion ?? null,
       foto_url: dto.foto_url ?? null,
-      cargo: dto.cargo ?? null,
       empresa,
     });
 
     const saved = await this.perfilesRepository.save(perfil);
-
-    await this.usersRepository.update(dto.usuario_id, {
-      perfil_completado: this.isPerfilCompleto(saved),
-    });
 
     return this.findOne(saved.id);
   }
@@ -284,20 +269,14 @@ export class PerfilesService {
     if (dto.genero !== undefined) perfil.genero = dto.genero;
     if (dto.direccion !== undefined) perfil.direccion = dto.direccion;
     if (dto.foto_url !== undefined) perfil.foto_url = dto.foto_url;
-    if (dto.cargo !== undefined) perfil.cargo = dto.cargo;
-
     await this.perfilesRepository.save(perfil);
-
-    await this.usersRepository.update(perfil.usuario_id, {
-      perfil_completado: this.isPerfilCompleto(perfil),
-    });
 
     return this.findOne(perfil.id, actor);
   }
 
   obtenerEstadoValidacion(
     perfil: Perfil,
-    docs: DocumentoIdentidad[],
+    docs: DocumentoUsuario[],
   ): {
     mensajes: string[];
     progreso_perfil: number;
@@ -327,28 +306,15 @@ export class PerfilesService {
         d.tipo_documento === 'DNI_REVERSO' &&
         d.estado_validacion === 'APROBADO',
     );
-    const licenciaOk = docs.some(
-      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.tiene_licencia === true,
-    );
-    const licenciaValidada = docs.some(
-      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.licencia_validada === true,
-    );
 
     let progresoDocs = 0;
-    if (frontalAprobado) progresoDocs += 40;
-    if (reversoAprobado) progresoDocs += 40;
-    if (licenciaOk && licenciaValidada) progresoDocs += 20;
+    if (frontalAprobado) progresoDocs += 50;
+    if (reversoAprobado) progresoDocs += 50;
 
     if (!frontalAprobado)
       mensajes.push('Debe subir y validar el frontal de su DNI');
     if (!reversoAprobado)
       mensajes.push('Debe subir y validar el reverso de su DNI');
-    if (frontalAprobado && licenciaValidada && !licenciaOk) {
-      mensajes.push('Usted no cuenta con una licencia de conducir');
-    }
-    if (frontalAprobado && !licenciaValidada) {
-      mensajes.push('No se ha podido validar su licencia de conducir');
-    }
 
     return {
       mensajes,

@@ -43,12 +43,6 @@ export class UpdateUserDto {
   @IsOptional()
   esta_activo?: boolean;
 
-  @IsBoolean({
-    message: 'El estado de perfil completado debe ser Verdadero o Falso',
-  })
-  @IsOptional()
-  perfil_completado?: boolean;
-
   @Transform(({ value }) => (value === '' ? undefined : value))
   @IsUUID('all', {
     message: 'El ID de la empresa debe ser un formato válido (UUID)',

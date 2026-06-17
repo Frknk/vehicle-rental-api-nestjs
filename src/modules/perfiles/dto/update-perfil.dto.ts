@@ -1,5 +1,4 @@
 import {
-  IsDateString,
   IsOptional,
   IsString,
   IsUUID,
@@ -10,7 +9,10 @@ import {
   IsIn,
   IsUrl,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { IsAdult } from 'src/common/validators/is-adult.validator';
+import { IsPeruvianDateOnly } from 'src/common/validators/is-peruvian-date-only.validator';
+import { transformPeruvianDateOnly } from 'src/common/helpers/date-utils';
 
 export class UpdatePerfilDto {
   @IsUUID('4', {
@@ -69,17 +71,17 @@ export class UpdatePerfilDto {
   })
   telefono?: string;
 
-  @IsDateString(
-    {},
-    {
-      message: 'La fecha de nacimiento debe ser válida',
-    },
-  )
+  @IsPeruvianDateOnly({
+    message: 'La fecha de nacimiento debe tener formato DD-MM-YYYY',
+  })
   @IsAdult({
     message: 'Debe ser mayor de 18 años',
   })
   @IsOptional()
-  fecha_nacimiento?: string;
+  @Transform(({ value, obj }) =>
+    transformPeruvianDateOnly({ value, obj, key: 'fecha_nacimiento' }),
+  )
+  fecha_nacimiento?: Date;
 
   @IsString()
   @IsOptional()
@@ -93,8 +95,8 @@ export class UpdatePerfilDto {
   @MinLength(5, {
     message: 'La dirección debe tener mínimo 5 caracteres',
   })
-  @MaxLength(255, {
-    message: 'La dirección no puede superar los 255 caracteres',
+  @MaxLength(250, {
+    message: 'La dirección no puede superar los 250 caracteres',
   })
   direccion?: string;
 
@@ -106,14 +108,4 @@ export class UpdatePerfilDto {
   )
   @IsOptional()
   foto_url?: string;
-
-  @IsString()
-  @IsOptional()
-  @MinLength(2, {
-    message: 'El cargo debe tener mínimo 2 caracteres',
-  })
-  @MaxLength(100, {
-    message: 'El cargo no puede superar los 100 caracteres',
-  })
-  cargo?: string;
 }

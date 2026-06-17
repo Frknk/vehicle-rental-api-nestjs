@@ -79,7 +79,6 @@ export class AuthService {
         id: userWithoutPassword.id,
         email: userWithoutPassword.email,
         role: userWithoutPassword.role?.nombre,
-        perfil_completado: userWithoutPassword.perfil_completado,
         esta_activo: userWithoutPassword.esta_activo,
         ultimo_login: new Date(),
         perfil: userWithoutPassword.perfil,

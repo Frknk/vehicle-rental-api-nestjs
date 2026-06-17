@@ -9,6 +9,7 @@ import { Inspeccion } from 'src/modules/inspecciones/entities/inspeccion.entity'
 import { Pago } from 'src/modules/pagos/entities/pago.entity';
 import { ClienteBloqueado } from 'src/modules/clientes-bloqueados/entities/cliente-bloqueado.entity';
 import { DanoAlquiler } from 'src/modules/danos/entities/dano-alquiler.entity';
+import { DocumentoUsuario } from 'src/modules/documentos-usuario/entities/documento-usuario.entity';
 import { AlquileresService } from './alquileres.service';
 import { AlquileresController } from './alquileres.controller';
 
@@ -24,6 +25,7 @@ import { AlquileresController } from './alquileres.controller';
       Pago,
       ClienteBloqueado,
       DanoAlquiler,
+      DocumentoUsuario,
     ]),
   ],
   controllers: [AlquileresController],

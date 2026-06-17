@@ -100,33 +100,17 @@ export class Perfil {
 
   @Column({
     type: 'varchar',
-    length: 255,
+    length: 250,
     nullable: true,
   })
   direccion: string | null;
 
   @Column({
     type: 'varchar',
-    length: 255,
+    length: 500,
     nullable: true,
   })
   foto_url: string | null;
-
-  @Column({
-    type: 'varchar',
-    length: 100,
-    nullable: true,
-  })
-  cargo: string | null;
-
-  @Column({ type: 'bit', default: false })
-  dni_validado: boolean;
-
-  @Column({ type: 'bit', default: false })
-  perfil_validado: boolean;
-
-  @Column({ type: 'bit', default: false })
-  puede_alquilar: boolean;
 
   @CreateDateColumn({
     type: 'datetime2',

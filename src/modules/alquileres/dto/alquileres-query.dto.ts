@@ -1,6 +1,9 @@
-import { IsEnum, IsOptional, IsUUID, IsDateString } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { PaginationQueryDto } from 'src/common/dto/pagination-query.dto';
 import { AlquilerEstado } from '../entities/alquiler.entity';
+import { IsPeruvianDateTime } from 'src/common/validators/is-peruvian-datetime.validator';
+import { transformPeruvianDateTime } from 'src/common/helpers/date-utils';
 
 export class AlquileresQueryDto extends PaginationQueryDto {
   @IsUUID()
@@ -19,11 +22,17 @@ export class AlquileresQueryDto extends PaginationQueryDto {
   @IsOptional()
   estado?: AlquilerEstado;
 
-  @IsDateString()
+  @IsPeruvianDateTime()
   @IsOptional()
-  fecha_desde?: string;
+  @Transform(({ value, obj }) =>
+    transformPeruvianDateTime({ value, obj, key: 'fecha_desde' }),
+  )
+  fecha_desde?: Date;
 
-  @IsDateString()
+  @IsPeruvianDateTime()
   @IsOptional()
-  fecha_hasta?: string;
+  @Transform(({ value, obj }) =>
+    transformPeruvianDateTime({ value, obj, key: 'fecha_hasta' }),
+  )
+  fecha_hasta?: Date;
 }

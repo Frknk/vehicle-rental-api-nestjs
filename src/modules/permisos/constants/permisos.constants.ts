@@ -246,6 +246,7 @@ export const PERMISOS_POR_ROL: Record<string, string[]> = {
     PermisosCodigo.Sucursal.View,
     PermisosCodigo.CategoriaVehiculo.View,
     PermisosCodigo.Vehiculo.View,
+    PermisosCodigo.Vehiculo.Update,
   ],
   [RolesEnum.CLIENTE]: [
     PermisosCodigo.Perfil.View,

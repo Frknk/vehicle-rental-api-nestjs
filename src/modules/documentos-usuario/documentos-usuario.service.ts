@@ -3,15 +3,12 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { HttpService } from '@nestjs/axios';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { firstValueFrom } from 'rxjs';
 import { createWorker } from 'tesseract.js';
 import * as path from 'path';
 import * as fs from 'fs';
-import { DocumentoIdentidad } from './entities/documento-identidad.entity';
+import { DocumentoUsuario } from './entities/documento-usuario.entity';
 import { SubirDocumentoDto } from './dto/subir-documento.dto';
 import { ValidarDocumentoDto } from './dto/validar-documento.dto';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
@@ -20,20 +17,18 @@ import { Perfil } from 'src/modules/perfiles/entities/perfil.entity';
 const MRZ_DNI_REGEX = /[I1l][<S5lL\|]PER[<S5lL\|\s]*(\d{8})/;
 
 @Injectable()
-export class DocumentosIdentidadService {
+export class DocumentosUsuarioService {
   constructor(
-    @InjectRepository(DocumentoIdentidad)
-    private readonly docsRepository: Repository<DocumentoIdentidad>,
+    @InjectRepository(DocumentoUsuario)
+    private readonly docsRepository: Repository<DocumentoUsuario>,
     @InjectRepository(Perfil)
     private readonly perfilesRepository: Repository<Perfil>,
-    private readonly httpService: HttpService,
-    private readonly configService: ConfigService,
   ) {}
 
   async subir(
     dto: SubirDocumentoDto,
     actor: AuthUser,
-  ): Promise<DocumentoIdentidad> {
+  ): Promise<DocumentoUsuario> {
     const doc = this.docsRepository.create({
       usuario_id: actor.id,
       tipo_documento: dto.tipo_documento as any,
@@ -41,11 +36,13 @@ export class DocumentosIdentidadService {
     });
 
     const saved = await this.docsRepository.save(doc);
-    await this.ejecutarOcr(saved.id, actor);
-    return this.docsRepository.findOneOrFail({ where: { id: saved.id } });
+    this.ejecutarOcr(saved.id).catch(() => {
+      console.error(`Error en OCR para documento ${saved.id}`);
+    });
+    return saved;
   }
 
-  async ejecutarOcr(documentoId: string, actor: AuthUser): Promise<void> {
+  async ejecutarOcr(documentoId: string): Promise<void> {
     const doc = await this.docsRepository.findOne({
       where: { id: documentoId },
     });
@@ -76,10 +73,6 @@ export class DocumentosIdentidadService {
 
       await this.validarDocumento(doc, text);
       await this.docsRepository.save(doc);
-
-      if (doc.estado_validacion === 'APROBADO') {
-        await this.verificarValidacionCompleta(doc.usuario_id);
-      }
     } catch {
       doc.estado_validacion = 'OBSERVADO';
       doc.observaciones = 'Error al procesar OCR en la imagen';
@@ -88,7 +81,7 @@ export class DocumentosIdentidadService {
   }
 
   private async validarDocumento(
-    doc: DocumentoIdentidad,
+    doc: DocumentoUsuario,
     text: string,
   ): Promise<void> {
     if (doc.tipo_documento === 'DNI_REVERSO') {
@@ -128,40 +121,16 @@ export class DocumentosIdentidadService {
     }
 
     doc.estado_validacion = 'APROBADO';
-    await this.validarLicencia(doc);
   }
 
-  private async validarLicencia(doc: DocumentoIdentidad): Promise<void> {
-    try {
-      const apiKey = this.configService.get<string>('API_KEY_C2');
-      const url = `https://api2.consultadatos.com/api/dni/${doc.dni_extraido}`;
-      const response = await firstValueFrom(
-        this.httpService.get(url, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        }),
-      );
-
-      const body = response.data;
-      doc.tiene_licencia =
-        typeof body === 'boolean' ? body : body?.tiene_licencia === true;
-      doc.licencia_validada = true;
-    } catch {
-      doc.tiene_licencia = false;
-      doc.licencia_validada = false;
-    }
-  }
-
-  async obtenerDocumentos(actor: AuthUser): Promise<DocumentoIdentidad[]> {
+  async listar(actor: AuthUser): Promise<DocumentoUsuario[]> {
     return this.docsRepository.find({
       where: { usuario_id: actor.id },
       order: { fecha_creacion: 'DESC' },
     });
   }
 
-  async obtenerDocumento(
-    id: string,
-    actor: AuthUser,
-  ): Promise<DocumentoIdentidad> {
+  async obtener(id: string, actor: AuthUser): Promise<DocumentoUsuario> {
     const doc = await this.docsRepository.findOne({ where: { id } });
     if (!doc) throw new NotFoundException('Documento no encontrado');
     if (doc.usuario_id !== actor.id) {
@@ -173,79 +142,16 @@ export class DocumentosIdentidadService {
   async validarManual(
     id: string,
     dto: ValidarDocumentoDto,
-  ): Promise<DocumentoIdentidad> {
+  ): Promise<DocumentoUsuario> {
     const doc = await this.docsRepository.findOne({ where: { id } });
     if (!doc) throw new NotFoundException('Documento no encontrado');
 
     doc.estado_validacion = dto.estado_validacion as any;
     doc.observaciones = dto.observaciones ?? null;
 
-    if (dto.estado_validacion === 'APROBADO') {
-      await this.perfilesRepository.update(
-        { usuario_id: doc.usuario_id },
-        {
-          dni_validado: true,
-          perfil_validado: true,
-          puede_alquilar: true,
-        },
-      );
-    }
+    const saved = await this.docsRepository.save(doc);
 
-    return this.docsRepository.save(doc);
-  }
-
-  async obtenerEstadoValidacion(actor: AuthUser): Promise<{
-    dni_validado: boolean;
-    perfil_validado: boolean;
-    puede_alquilar: boolean;
-    documentos: DocumentoIdentidad[];
-  }> {
-    const perfil = await this.perfilesRepository.findOne({
-      where: { usuario_id: actor.id },
-    });
-    const docs = await this.docsRepository.find({
-      where: { usuario_id: actor.id },
-      order: { fecha_creacion: 'DESC' },
-    });
-
-    return {
-      dni_validado: perfil?.dni_validado ?? false,
-      perfil_validado: perfil?.perfil_validado ?? false,
-      puede_alquilar: perfil?.puede_alquilar ?? false,
-      documentos: docs,
-    };
-  }
-
-  private async verificarValidacionCompleta(usuarioId: string): Promise<void> {
-    const docs = await this.docsRepository.find({
-      where: { usuario_id: usuarioId },
-    });
-
-    const frontalAprobado = docs.some(
-      (d) =>
-        d.tipo_documento === 'DNI_FRONTAL' &&
-        d.estado_validacion === 'APROBADO',
-    );
-    const reversoAprobado = docs.some(
-      (d) =>
-        d.tipo_documento === 'DNI_REVERSO' &&
-        d.estado_validacion === 'APROBADO',
-    );
-
-    const tieneLicencia = docs.some(
-      (d) => d.tipo_documento === 'DNI_FRONTAL' && d.tiene_licencia === true,
-    );
-
-    if (frontalAprobado && reversoAprobado && tieneLicencia) {
-      await this.perfilesRepository.update(
-        { usuario_id: usuarioId },
-        {
-          dni_validado: true,
-          perfil_validado: true,
-          puede_alquilar: true,
-        },
-      );
-    }
+    return saved;
   }
 
   private async resolveImageInput(

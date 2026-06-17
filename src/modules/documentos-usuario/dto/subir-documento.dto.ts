@@ -1,5 +1,5 @@
-import { IsIn, IsString, IsOptional, IsUUID } from 'class-validator';
-import { TIPOS_DOCUMENTO } from '../entities/documento-identidad.entity';
+import { IsIn, IsString } from 'class-validator';
+import { TIPOS_DOCUMENTO } from '../entities/documento-usuario.entity';
 
 export class SubirDocumentoDto {
   @IsString()

@@ -9,7 +9,7 @@ import {
 export class IsAdultConstraint implements ValidatorConstraintInterface {
   validate(value: unknown): boolean {
     if (!value) return true;
-    const birthDate = new Date(value as string | number | Date);
+    const birthDate = value instanceof Date ? value : new Date(value as string);
     if (isNaN(birthDate.getTime())) return false;
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();

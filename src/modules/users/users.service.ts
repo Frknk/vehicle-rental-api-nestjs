@@ -205,7 +205,6 @@ export class UsersService {
       password_hash,
       role,
       esta_activo: dto.esta_activo ?? true,
-      perfil_completado: dto.perfil_completado ?? false,
     });
 
     const saved = await this.usersRepository.save(user);
@@ -331,9 +330,6 @@ export class UsersService {
     }
 
     if (dto.esta_activo !== undefined) updateData.esta_activo = dto.esta_activo;
-    if (dto.perfil_completado !== undefined) {
-      updateData.perfil_completado = dto.perfil_completado;
-    }
 
     const updatedUser = this.usersRepository.merge(user, updateData);
     await this.usersRepository.save(updatedUser);

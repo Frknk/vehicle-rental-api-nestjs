@@ -20,8 +20,8 @@ export const ESTADOS_VALIDACION = [
 ] as const;
 export type EstadoValidacion = (typeof ESTADOS_VALIDACION)[number];
 
-@Entity('documentos_identidad')
-export class DocumentoIdentidad {
+@Entity('documentos_usuario')
+export class DocumentoUsuario {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -53,12 +53,6 @@ export class DocumentoIdentidad {
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   observaciones: string | null;
-
-  @Column({ type: 'bit', default: false })
-  tiene_licencia: boolean;
-
-  @Column({ type: 'bit', default: false })
-  licencia_validada: boolean;
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;

@@ -105,6 +105,9 @@ export class Alquiler {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   monto_total: number;
 
+  @Column({ type: 'int', default: 1 })
+  dias_solicitados: number;
+
   @Column({
     type: 'varchar',
     length: 30,

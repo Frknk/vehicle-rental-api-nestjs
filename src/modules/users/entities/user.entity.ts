@@ -41,12 +41,6 @@ export class User {
 
   @Column({
     type: 'bit',
-    default: false,
-  })
-  perfil_completado: boolean;
-
-  @Column({
-    type: 'bit',
     default: true,
   })
   esta_activo: boolean;

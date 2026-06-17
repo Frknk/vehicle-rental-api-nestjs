@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Param, Body, UseGuards } from '@nestjs/common';
-import { DocumentosIdentidadService } from './documentos-identidad.service';
+import { DocumentosUsuarioService } from './documentos-usuario.service';
 import { SubirDocumentoDto } from './dto/subir-documento.dto';
 import { ValidarDocumentoDto } from './dto/validar-documento.dto';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
@@ -10,10 +10,10 @@ import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { createSuccessResponse } from 'src/common/responses/success.response';
 import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
 
-@Controller('documentos-identidad')
+@Controller('documentos-usuario')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-export class DocumentosIdentidadController {
-  constructor(private readonly documentosService: DocumentosIdentidadService) {}
+export class DocumentosUsuarioController {
+  constructor(private readonly documentosService: DocumentosUsuarioService) {}
 
   @Post('subir')
   @Requiere(PermisosCodigo.Perfil.Update)
@@ -25,24 +25,14 @@ export class DocumentosIdentidadController {
   @Get()
   @Requiere(PermisosCodigo.Perfil.View)
   async listar(@CurrentUser() user: AuthUser) {
-    const data = await this.documentosService.obtenerDocumentos(user);
+    const data = await this.documentosService.listar(user);
     return createSuccessResponse(data, 'Documentos obtenidos correctamente');
-  }
-
-  @Get('estado')
-  @Requiere(PermisosCodigo.Perfil.View)
-  async estado(@CurrentUser() user: AuthUser) {
-    const data = await this.documentosService.obtenerEstadoValidacion(user);
-    return createSuccessResponse(
-      data,
-      'Estado de validación obtenido correctamente',
-    );
   }
 
   @Get(':id')
   @Requiere(PermisosCodigo.Perfil.View)
   async obtener(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    const data = await this.documentosService.obtenerDocumento(id, user);
+    const data = await this.documentosService.obtener(id, user);
     return createSuccessResponse(data, 'Documento obtenido correctamente');
   }
 

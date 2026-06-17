@@ -1,6 +1,5 @@
 import {
   IsUUID,
-  IsDateString,
   IsOptional,
   IsArray,
   ValidateNested,
@@ -9,7 +8,13 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
+import { IsPeruvianDateTime } from 'src/common/validators/is-peruvian-datetime.validator';
+import { IsPeruvianDateOnly } from 'src/common/validators/is-peruvian-date-only.validator';
+import {
+  transformPeruvianDateTime,
+  transformPeruvianDateOnly,
+} from 'src/common/helpers/date-utils';
 
 export class AdicionalItemDto {
   @IsUUID()
@@ -34,11 +39,18 @@ export class CreateAlquilerDto {
   @IsUUID()
   sucursal_devolucion_id: string;
 
-  @IsDateString()
-  fecha_inicio_programada: string;
+  @IsPeruvianDateTime()
+  @IsOptional()
+  @Transform(({ value, obj }) =>
+    transformPeruvianDateTime({ value, obj, key: 'fecha_inicio_programada' }),
+  )
+  fecha_inicio_programada?: Date;
 
-  @IsDateString()
-  fecha_fin_programada: string;
+  @IsPeruvianDateOnly()
+  @Transform(({ value, obj }) =>
+    transformPeruvianDateOnly({ value, obj, key: 'fecha_fin_programada' }),
+  )
+  fecha_fin_programada: Date;
 
   @IsArray()
   @IsOptional()

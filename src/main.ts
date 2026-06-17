@@ -12,12 +12,14 @@ async function bootstrap() {
 
   app.useBodyParser('json', { limit: '50mb' });
 
+  app.set('etag', false);
+
   // =========================================
   // CORS
   // =========================================
 
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:4200',
+    origin: process.env.CORS_ORIGIN ?? true,
     credentials: true,
   });
 
@@ -75,6 +77,8 @@ async function bootstrap() {
 
     console.log(`🧾 Headers:`);
     console.log(req.headers);
+
+    res.setHeader('Cache-Control', 'no-store');
 
     res.on('finish', () => {
       const duration = Date.now() - start;

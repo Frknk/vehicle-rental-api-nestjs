@@ -11,13 +11,15 @@ import {
 import { Type } from 'class-transformer';
 
 export class CreatePagoDto {
+  @IsOptional()
   @IsUUID()
-  alquiler_id: string;
+  alquiler_id?: string;
 
+  @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  monto: number;
+  monto?: number;
 
   @IsString()
   @IsNotEmpty()

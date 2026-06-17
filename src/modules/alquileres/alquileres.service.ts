@@ -9,12 +9,14 @@ import { Repository, DataSource, In } from 'typeorm';
 import { Alquiler, AlquilerEstado } from './entities/alquiler.entity';
 import { Vehiculo } from 'src/modules/vehiculos/entities/vehiculo.entity';
 import { User } from 'src/modules/users/entities/user.entity';
+import { DocumentoUsuario } from 'src/modules/documentos-usuario/entities/documento-usuario.entity';
 import { ServicioAdicional } from 'src/modules/servicios-adicionales/entities/servicio-adicional.entity';
 import { AlquilerServicio } from 'src/modules/servicios-adicionales/entities/alquiler-servicio.entity';
 import { Inspeccion } from 'src/modules/inspecciones/entities/inspeccion.entity';
 import { Pago } from 'src/modules/pagos/entities/pago.entity';
 import { ClienteBloqueado } from 'src/modules/clientes-bloqueados/entities/cliente-bloqueado.entity';
 import { DanoAlquiler } from 'src/modules/danos/entities/dano-alquiler.entity';
+import { applyTimeToDateOnly } from 'src/common/helpers/date-utils';
 import { CreateAlquilerDto } from './dto/create-alquiler.dto';
 import {
   EntregarAlquilerDto,
@@ -56,6 +58,9 @@ export class AlquileresService {
     @InjectRepository(DanoAlquiler)
     private readonly danoRepository: Repository<DanoAlquiler>,
 
+    @InjectRepository(DocumentoUsuario)
+    private readonly docsRepository: Repository<DocumentoUsuario>,
+
     private readonly dataSource: DataSource,
     private readonly fleetScope: FleetScopeService,
     private readonly accessScope: AccessScopeService,
@@ -82,10 +87,23 @@ export class AlquileresService {
     });
     if (!cliente) throw new NotFoundException('Cliente no encontrado');
 
-    // Validar que el cliente pueda alquilar (puede_alquilar)
-    if (cliente.perfil && cliente.perfil.puede_alquilar === false) {
+    // Validar que el cliente tenga DNI frontal y reverso aprobados
+    const docs = await this.docsRepository.find({
+      where: { usuario_id: clienteId },
+    });
+    const frontalAprobado = docs.some(
+      (d) =>
+        d.tipo_documento === 'DNI_FRONTAL' &&
+        d.estado_validacion === 'APROBADO',
+    );
+    const reversoAprobado = docs.some(
+      (d) =>
+        d.tipo_documento === 'DNI_REVERSO' &&
+        d.estado_validacion === 'APROBADO',
+    );
+    if (!frontalAprobado || !reversoAprobado) {
       throw new BadRequestException(
-        'Tu perfil no está habilitado para realizar reservas. Contacta con atención al cliente.',
+        'Debes validar tu DNI (frontal y reverso) antes de realizar una reserva.',
       );
     }
 
@@ -126,15 +144,33 @@ export class AlquileresService {
       dto.sucursal_devolucion_id,
     );
 
-    // Prevención de overbooking
-    const inicio = new Date(dto.fecha_inicio_programada);
-    const fin = new Date(dto.fecha_fin_programada);
+    // Auto-asignar: fecha_inicio_programada = ahora + 1 hora (ventana para recoger)
+    const ahora = new Date();
+    const inicio = new Date(ahora.getTime() + 60 * 60 * 1000);
 
-    if (inicio >= fin) {
+    // Calcular días solicitados desde las fechas originales del cliente
+    const origenInicio = dto.fecha_inicio_programada
+      ? new Date(dto.fecha_inicio_programada)
+      : inicio;
+    const origenFin = applyTimeToDateOnly(
+      new Date(dto.fecha_fin_programada),
+      origenInicio,
+    );
+    const diffMs = Math.max(0, origenFin.getTime() - origenInicio.getTime());
+    const dias = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+
+    // Validar mínimo 24h y máximo 30d
+    if (dias < 1) {
       throw new BadRequestException(
-        'La fecha de inicio debe ser anterior a la fecha de fin',
+        'El alquiler mínimo es de 24 horas (1 día completo)',
       );
     }
+    if (dias > 30) {
+      throw new BadRequestException('El alquiler máximo es de 30 días');
+    }
+
+    // fecha_fin_programada = inicio + días solicitados
+    const fin = new Date(inicio.getTime() + dias * 24 * 60 * 60 * 1000);
 
     const overlapping = await this.alquilerRepository
       .createQueryBuilder('a')
@@ -162,9 +198,6 @@ export class AlquileresService {
         'El vehículo ya tiene una reserva en ese rango de fechas',
       );
     }
-
-    const diffMs = fin.getTime() - inicio.getTime();
-    const dias = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 
     const tarifaDiaria =
       vehiculo.precio_diario_personalizado ??
@@ -216,6 +249,7 @@ export class AlquileresService {
         sucursal_devolucion: sucursalDevolucion,
         fecha_inicio_programada: inicio,
         fecha_fin_programada: fin,
+        dias_solicitados: dias,
         kilometraje_inicial: vehiculo.kilometraje,
         nivel_combustible_inicial: '1/1',
         tarifa_diaria_aplicada: Number(tarifaDiaria),
@@ -234,10 +268,11 @@ export class AlquileresService {
       const saved = await queryRunner.manager.save(alquiler);
 
       if (pagoInmediato) {
-        // Pago inmediato: crear pago PAGADO y marcar vehículo como RENTADO
+        // Pago inmediato: cobrar 30% (depósito de reserva), vehículo sigue DISPONIBLE
+        const deposito = Number(total) * 0.3;
         const pago = this.pagoRepository.create({
           alquiler: { id: saved.id } as Alquiler,
-          monto: total,
+          monto: deposito,
           metodo_pago: dto.metodo_pago,
           estado_pago: 'PAGADO',
           tipo_pago: 'RESERVA',
@@ -245,10 +280,6 @@ export class AlquileresService {
           fecha_pago: new Date(),
         });
         await queryRunner.manager.save(pago);
-
-        await queryRunner.manager.update(Vehiculo, saved.vehiculo_id, {
-          estado: VehiculoEstado.RENTADO,
-        });
       } else {
         // Reserva sin pago: crear pago PENDIENTE
         const pago = this.pagoRepository.create({
@@ -343,9 +374,7 @@ export class AlquileresService {
 
     const saldo = Number(alquiler.monto_total) - yaPagado;
     if (saldo <= 0) {
-      throw new BadRequestException(
-        'El alquiler ya está completamente pagado',
-      );
+      throw new BadRequestException('El alquiler ya está completamente pagado');
     }
 
     const pago = this.pagoRepository.create({
@@ -366,6 +395,7 @@ export class AlquileresService {
     query: AlquileresQueryDto | undefined,
     actor?: AuthUser | null,
   ) {
+    await this.revisarVencidas();
     const page = Number(query?.page) || 1;
     const limit = Number(query?.limit) || 10;
     const skip = (page - 1) * limit;
@@ -420,6 +450,7 @@ export class AlquileresService {
   }
 
   async findOne(id: string, actor?: AuthUser | null) {
+    await this.revisarVencidas();
     const alquiler = await this.alquilerRepository.findOne({
       where: { id },
       relations: {
@@ -449,6 +480,7 @@ export class AlquileresService {
   }
 
   async findMyReservations(actor: AuthUser) {
+    await this.revisarVencidas();
     return this.alquilerRepository.find({
       where: { cliente_id: actor.id },
       relations: {
@@ -477,13 +509,16 @@ export class AlquileresService {
       );
     }
 
-    // Validar que exista pago de reserva
-    const pagoReserva = alquiler.pagos?.find(
-      (p) => p.tipo_pago === 'RESERVA' && p.estado_pago === 'PAGADO',
+    // Validar que el alquiler esté completamente pagado
+    const pagosPagados =
+      alquiler.pagos?.filter((p) => p.estado_pago === 'PAGADO') || [];
+    const totalPagado = pagosPagados.reduce(
+      (sum, p) => sum + Number(p.monto),
+      0,
     );
-    if (!pagoReserva) {
+    if (Number(alquiler.monto_total) - totalPagado > 0.01) {
       throw new BadRequestException(
-        'Debe existir un pago de reserva confirmado',
+        'El cliente debe pagar el saldo restante antes de la entrega',
       );
     }
 
@@ -504,10 +539,22 @@ export class AlquileresService {
     });
     await this.inspeccionRepository.save(inspeccion);
 
+    // Actualizar fechas: inicio = hora real de entrega, fin = inicio + días solicitados
+    const ahora = new Date();
+    alquiler.fecha_inicio_programada = ahora;
+    alquiler.fecha_fin_programada = new Date(
+      ahora.getTime() + alquiler.dias_solicitados * 24 * 60 * 60 * 1000,
+    );
+
     alquiler.kilometraje_inicial = dto.inspeccion.kilometraje;
     alquiler.nivel_combustible_inicial = dto.inspeccion.nivel_combustible;
     alquiler.estado = AlquilerEstado.ENTREGADO_PROCESO;
     await this.alquilerRepository.save(alquiler);
+
+    // Marcar vehículo como RENTADO al momento de la entrega
+    await this.vehiculoRepository.update(alquiler.vehiculo_id, {
+      estado: VehiculoEstado.RENTADO,
+    });
 
     return this.findOne(id);
   }
@@ -654,5 +701,26 @@ export class AlquileresService {
     }
 
     return this.findOne(id);
+  }
+
+  // ── Auto-cancelar reservas no recogidas (no-show) ──────────────
+
+  async revisarVencidas(): Promise<number> {
+    const ahora = new Date();
+    const vencidas = await this.alquilerRepository
+      .createQueryBuilder('a')
+      .where('a.estado = :estado', { estado: AlquilerEstado.RESERVADO })
+      .andWhere('a.fecha_inicio_programada < :ahora', { ahora })
+      .getMany();
+
+    for (const alquiler of vencidas) {
+      alquiler.estado = AlquilerEstado.INCUMPLIDO;
+      await this.alquilerRepository.save(alquiler);
+      // Devolver vehículo a disponible
+      await this.vehiculoRepository.update(alquiler.vehiculo_id, {
+        estado: VehiculoEstado.DISPONIBLE,
+      });
+    }
+    return vencidas.length;
   }
 }

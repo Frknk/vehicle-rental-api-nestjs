@@ -11,7 +11,7 @@ import { PermisosModule } from './modules/permisos/permisos.module';
 import { SucursalesModule } from './modules/sucursales/sucursales.module';
 import { CategoriasVehiculosModule } from './modules/categorias-vehiculos/categorias-vehiculos.module';
 import { VehiculosModule } from './modules/vehiculos/vehiculos.module';
-import { DocumentosIdentidadModule } from './modules/documentos-identidad/documentos-identidad.module';
+import { DocumentosUsuarioModule } from './modules/documentos-usuario/documentos-usuario.module';
 import { SoatModule } from './modules/soat/soat.module';
 import { AlquileresModule } from './modules/alquileres/alquileres.module';
 import { ServiciosAdicionalesModule } from './modules/servicios-adicionales/servicios-adicionales.module';
@@ -21,6 +21,7 @@ import { IncidenciasModule } from './modules/incidencias/incidencias.module';
 import { DanosModule } from './modules/danos/danos.module';
 import { CalificacionesModule } from './modules/calificaciones/calificaciones.module';
 import { ClientesBloqueadosModule } from './modules/clientes-bloqueados/clientes-bloqueados.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
 import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
@@ -57,7 +58,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     SucursalesModule,
     CategoriasVehiculosModule,
     VehiculosModule,
-    DocumentosIdentidadModule,
+    DocumentosUsuarioModule,
     SoatModule,
     AlquileresModule,
     ServiciosAdicionalesModule,
@@ -67,6 +68,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     DanosModule,
     CalificacionesModule,
     ClientesBloqueadosModule,
+    DashboardModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

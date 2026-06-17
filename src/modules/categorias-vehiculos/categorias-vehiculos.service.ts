@@ -23,33 +23,35 @@ export class CategoriasVehiculosService {
     const defaults = [
       {
         nombre: 'Económico',
-        descripcion: 'Vehículos compactos de bajo consumo',
+        descripcion:
+          'Vehículos compactos de bajo consumo, ideales para ciudad y ahorro de combustible',
         precio_diario_base: 89,
         tarifa_km_extra: 0.5,
       },
       {
         nombre: 'Sedán',
-        descripcion: 'Confort interurbano',
+        descripcion:
+          'Confort interurbano, perfecto para viajes de trabajo o familiares',
         precio_diario_base: 129,
         tarifa_km_extra: 0.6,
       },
       {
         nombre: 'SUV',
-        descripcion: 'Familia y viajes con equipaje',
+        descripcion: 'Familia y viajes con equipaje, gran espacio y seguridad',
         precio_diario_base: 189,
         tarifa_km_extra: 0.75,
       },
       {
         nombre: 'Pickup',
-        descripcion: 'Carga ligera y aventura',
+        descripcion: 'Carga ligera y aventura, ideal para terrenos difíciles',
         precio_diario_base: 199,
         tarifa_km_extra: 0.8,
       },
       {
         nombre: 'Luxury',
-        descripcion: 'Segmento premium',
+        descripcion: 'Segmento premium, máxima calidad y confort',
         precio_diario_base: 299,
-        tarifa_km_extra: 1,
+        tarifa_km_extra: 1.0,
       },
     ];
 

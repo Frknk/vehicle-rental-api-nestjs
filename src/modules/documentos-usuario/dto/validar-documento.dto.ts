@@ -1,5 +1,5 @@
-import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { ESTADOS_VALIDACION } from '../entities/documento-identidad.entity';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ESTADOS_VALIDACION } from '../entities/documento-usuario.entity';
 
 export class ValidarDocumentoDto {
   @IsString()
