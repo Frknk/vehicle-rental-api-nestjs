@@ -16,7 +16,12 @@ import { Inspeccion } from 'src/modules/inspecciones/entities/inspeccion.entity'
 import { Pago } from 'src/modules/pagos/entities/pago.entity';
 import { ClienteBloqueado } from 'src/modules/clientes-bloqueados/entities/cliente-bloqueado.entity';
 import { DanoAlquiler } from 'src/modules/danos/entities/dano-alquiler.entity';
-import { applyTimeToDateOnly } from 'src/common/helpers/date-utils';
+import { PenalidadAlquiler } from 'src/modules/penalidades/entities/penalidad-alquiler.entity';
+import { PenalidadesService } from 'src/modules/penalidades/penalidades.service';
+import {
+  applyTimeToDateOnly,
+  getPeruvianNow,
+} from 'src/common/helpers/date-utils';
 import { CreateAlquilerDto } from './dto/create-alquiler.dto';
 import {
   EntregarAlquilerDto,
@@ -30,6 +35,12 @@ import { FleetScopeService } from 'src/modules/permisos/fleet-scope.service';
 import { AccessScopeService } from 'src/modules/permisos/access-scope.service';
 import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
 import { VehiculoEstado } from 'src/modules/vehiculos/enum/vehiculo-estado.enum';
+
+const ACCESORIOS_POR_DEFECTO = [
+  'Llanta de repuesto',
+  'Gata y herramientas',
+  'Triángulo de seguridad',
+];
 
 @Injectable()
 export class AlquileresService {
@@ -58,12 +69,16 @@ export class AlquileresService {
     @InjectRepository(DanoAlquiler)
     private readonly danoRepository: Repository<DanoAlquiler>,
 
+    @InjectRepository(PenalidadAlquiler)
+    private readonly penalidadRepository: Repository<PenalidadAlquiler>,
+
     @InjectRepository(DocumentoUsuario)
     private readonly docsRepository: Repository<DocumentoUsuario>,
 
     private readonly dataSource: DataSource,
     private readonly fleetScope: FleetScopeService,
     private readonly accessScope: AccessScopeService,
+    private readonly penalidadesService: PenalidadesService,
   ) {}
 
   async create(dto: CreateAlquilerDto, actor: AuthUser) {
@@ -87,7 +102,6 @@ export class AlquileresService {
     });
     if (!cliente) throw new NotFoundException('Cliente no encontrado');
 
-    // Validar que el cliente tenga DNI frontal y reverso aprobados
     const docs = await this.docsRepository.find({
       where: { usuario_id: clienteId },
     });
@@ -107,7 +121,6 @@ export class AlquileresService {
       );
     }
 
-    // Verificar lista negra
     const bloqueado = await this.clienteBloqueadoRepository.findOne({
       where: { cliente_id: clienteId, esta_activo: true },
     });
@@ -118,7 +131,6 @@ export class AlquileresService {
       );
     }
 
-    // Límite de reservas activas por cliente
     const activas = await this.alquilerRepository.count({
       where: {
         cliente_id: clienteId,
@@ -144,11 +156,9 @@ export class AlquileresService {
       dto.sucursal_devolucion_id,
     );
 
-    // Auto-asignar: fecha_inicio_programada = ahora + 1 hora (ventana para recoger)
-    const ahora = new Date();
+    const ahora = getPeruvianNow();
     const inicio = new Date(ahora.getTime() + 60 * 60 * 1000);
 
-    // Calcular días solicitados desde las fechas originales del cliente
     const origenInicio = dto.fecha_inicio_programada
       ? new Date(dto.fecha_inicio_programada)
       : inicio;
@@ -159,7 +169,6 @@ export class AlquileresService {
     const diffMs = Math.max(0, origenFin.getTime() - origenInicio.getTime());
     const dias = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
 
-    // Validar mínimo 24h y máximo 30d
     if (dias < 1) {
       throw new BadRequestException(
         'El alquiler mínimo es de 24 horas (1 día completo)',
@@ -169,7 +178,6 @@ export class AlquileresService {
       throw new BadRequestException('El alquiler máximo es de 30 días');
     }
 
-    // fecha_fin_programada = inicio + días solicitados
     const fin = new Date(inicio.getTime() + dias * 24 * 60 * 60 * 1000);
 
     const overlapping = await this.alquilerRepository
@@ -247,6 +255,7 @@ export class AlquileresService {
         vehiculo: { id: dto.vehiculo_id } as Vehiculo,
         sucursal_recojo: sucursalRecojo,
         sucursal_devolucion: sucursalDevolucion,
+        fecha_reserva: getPeruvianNow(),
         fecha_inicio_programada: inicio,
         fecha_fin_programada: fin,
         dias_solicitados: dias,
@@ -268,7 +277,6 @@ export class AlquileresService {
       const saved = await queryRunner.manager.save(alquiler);
 
       if (pagoInmediato) {
-        // Pago inmediato: cobrar 30% (depósito de reserva), vehículo sigue DISPONIBLE
         const deposito = Number(total) * 0.3;
         const pago = this.pagoRepository.create({
           alquiler: { id: saved.id } as Alquiler,
@@ -277,11 +285,10 @@ export class AlquileresService {
           estado_pago: 'PAGADO',
           tipo_pago: 'RESERVA',
           transaccion_referencia: dto.transaccion_referencia ?? null,
-          fecha_pago: new Date(),
+          fecha_pago: getPeruvianNow(),
         });
         await queryRunner.manager.save(pago);
       } else {
-        // Reserva sin pago: crear pago PENDIENTE
         const pago = this.pagoRepository.create({
           alquiler: { id: saved.id } as Alquiler,
           monto: total,
@@ -325,7 +332,6 @@ export class AlquileresService {
       );
     }
 
-    // Validar que el monto cubra al menos el 30% (depósito de reserva)
     const depositoMinimo = Number(alquiler.monto_total) * 0.3;
     if (Number(pagoDto.monto) < depositoMinimo) {
       throw new BadRequestException(
@@ -340,14 +346,13 @@ export class AlquileresService {
       estado_pago: 'PAGADO',
       tipo_pago: 'RESERVA',
       transaccion_referencia: pagoDto.transaccion_referencia ?? null,
-      fecha_pago: new Date(),
+      fecha_pago: getPeruvianNow(),
     });
     await this.pagoRepository.save(pago);
 
     alquiler.estado = AlquilerEstado.RESERVADO;
     await this.alquilerRepository.save(alquiler);
 
-    // Marcar vehículo como no disponible (RENTADO) al confirmar reserva
     await this.vehiculoRepository.update(alquiler.vehiculo_id, {
       estado: VehiculoEstado.RENTADO,
     });
@@ -384,7 +389,7 @@ export class AlquileresService {
       estado_pago: 'PAGADO',
       tipo_pago: 'SALDO',
       transaccion_referencia: pagoDto.transaccion_referencia ?? null,
-      fecha_pago: new Date(),
+      fecha_pago: getPeruvianNow(),
     });
     await this.pagoRepository.save(pago);
 
@@ -460,10 +465,11 @@ export class AlquileresService {
         sucursal_devolucion: true,
         servicios: { servicio_adicional: true },
         pagos: true,
-        inspecciones: { inspector: true },
+        inspecciones: { inspector: true, accesorios: true, fotos: true },
         incidencias: { usuario: true },
         danos: true,
         calificaciones: true,
+        penalidades: true,
       },
     });
     if (!alquiler) throw new NotFoundException('Alquiler no encontrado');
@@ -491,6 +497,7 @@ export class AlquileresService {
         pagos: true,
         incidencias: true,
         danos: true,
+        penalidades: true,
       },
       order: { fecha_creacion: 'DESC' },
     });
@@ -509,7 +516,6 @@ export class AlquileresService {
       );
     }
 
-    // Validar que el alquiler esté completamente pagado
     const pagosPagados =
       alquiler.pagos?.filter((p) => p.estado_pago === 'PAGADO') || [];
     const totalPagado = pagosPagados.reduce(
@@ -522,25 +528,36 @@ export class AlquileresService {
       );
     }
 
-    // Crear inspección de entrega
+    const accesoriosEntrega =
+      dto.inspeccion.accesorios && dto.inspeccion.accesorios.length > 0
+        ? dto.inspeccion.accesorios
+        : ACCESORIOS_POR_DEFECTO.map((nombre) => ({
+            nombre_accesorio: nombre,
+            presente: true,
+          }));
+
     const inspeccion = this.inspeccionRepository.create({
       alquiler: { id } as Alquiler,
       inspector: { id: actor.id } as User,
       tipo_inspeccion: 'ENTREGA',
       kilometraje: dto.inspeccion.kilometraje,
       nivel_combustible: dto.inspeccion.nivel_combustible,
-      tiene_llanta_repuesto: dto.inspeccion.tiene_llanta_repuesto ?? true,
-      tiene_gata_herramientas: dto.inspeccion.tiene_gata_herramientas ?? true,
-      tiene_triangulo_seguridad:
-        dto.inspeccion.tiene_triangulo_seguridad ?? true,
       estado_carroceria: dto.inspeccion.estado_carroceria ?? 'SIN DAÑOS',
       estado_interior: dto.inspeccion.estado_interior ?? 'LIMPIO Y EN ORDEN',
       observaciones: dto.inspeccion.observaciones ?? null,
-    });
+      accesorios: accesoriosEntrega.map((a: any) => ({
+        nombre_accesorio: a.nombre_accesorio,
+        presente: a.presente ?? true,
+        observacion: a.observacion ?? null,
+      })) as any,
+      fotos: (dto.inspeccion.fotos ?? []).map((f: any) => ({
+        tipo_foto: f.tipo_foto,
+        url: f.url,
+      })) as any,
+    } as unknown as Inspeccion);
     await this.inspeccionRepository.save(inspeccion);
 
-    // Actualizar fechas: inicio = hora real de entrega, fin = inicio + días solicitados
-    const ahora = new Date();
+    const ahora = getPeruvianNow();
     alquiler.fecha_inicio_programada = ahora;
     alquiler.fecha_fin_programada = new Date(
       ahora.getTime() + alquiler.dias_solicitados * 24 * 60 * 60 * 1000,
@@ -551,7 +568,6 @@ export class AlquileresService {
     alquiler.estado = AlquilerEstado.ENTREGADO_PROCESO;
     await this.alquilerRepository.save(alquiler);
 
-    // Marcar vehículo como RENTADO al momento de la entrega
     await this.vehiculoRepository.update(alquiler.vehiculo_id, {
       estado: VehiculoEstado.RENTADO,
     });
@@ -572,30 +588,39 @@ export class AlquileresService {
       );
     }
 
-    // Crear inspección de devolución
+    const accesoriosDevolucion =
+      dto.inspeccion.accesorios && dto.inspeccion.accesorios.length > 0
+        ? dto.inspeccion.accesorios
+        : ACCESORIOS_POR_DEFECTO.map((nombre) => ({
+            nombre_accesorio: nombre,
+            presente: true,
+          }));
+
     const inspeccion = this.inspeccionRepository.create({
       alquiler: { id } as Alquiler,
       inspector: { id: actor.id } as User,
       tipo_inspeccion: 'DEVOLUCION',
       kilometraje: dto.inspeccion.kilometraje,
       nivel_combustible: dto.inspeccion.nivel_combustible,
-      tiene_llanta_repuesto: dto.inspeccion.tiene_llanta_repuesto ?? true,
-      tiene_gata_herramientas: dto.inspeccion.tiene_gata_herramientas ?? true,
-      tiene_triangulo_seguridad:
-        dto.inspeccion.tiene_triangulo_seguridad ?? true,
       estado_carroceria: dto.inspeccion.estado_carroceria ?? 'SIN DAÑOS',
       estado_interior: dto.inspeccion.estado_interior ?? 'LIMPIO Y EN ORDEN',
       observaciones: dto.inspeccion.observaciones ?? null,
-    });
+      accesorios: accesoriosDevolucion.map((a: any) => ({
+        nombre_accesorio: a.nombre_accesorio,
+        presente: a.presente ?? true,
+        observacion: a.observacion ?? null,
+      })) as any,
+      fotos: (dto.inspeccion.fotos ?? []).map((f: any) => ({
+        tipo_foto: f.tipo_foto,
+        url: f.url,
+      })) as any,
+    } as unknown as Inspeccion);
     await this.inspeccionRepository.save(inspeccion);
 
     alquiler.kilometraje_final = dto.inspeccion.kilometraje;
     alquiler.nivel_combustible_final = dto.inspeccion.nivel_combustible;
-    alquiler.fecha_retorno_real = new Date();
+    alquiler.fecha_retorno_real = getPeruvianNow();
 
-    alquiler.estado = AlquilerEstado.EN_REVISION;
-
-    // Si hay daños reportados, crear las entradas
     if (dto.danos?.length) {
       for (const danoDto of dto.danos) {
         const dano = this.danoRepository.create({
@@ -611,7 +636,25 @@ export class AlquileresService {
 
     await this.alquilerRepository.save(alquiler);
 
-    // Si hay daños, el vehículo pasa a INSPECCION, si no a LIMPIEZA
+    const inspeccionEntrega = alquiler.inspecciones?.find(
+      (i) => i.tipo_inspeccion === 'ENTREGA',
+    );
+    const inspeccionDevolucion = (await this.inspeccionRepository.findOne({
+      where: { alquiler_id: id, tipo_inspeccion: 'DEVOLUCION' },
+      relations: { accesorios: true },
+      order: { fecha_inspeccion: 'DESC' },
+    }))!;
+
+    try {
+      await this.generarPenalidades(
+        id,
+        inspeccionEntrega!,
+        inspeccionDevolucion,
+      );
+    } catch {
+      // Penalty generation is best-effort
+    }
+
     if (dto.danos?.length) {
       await this.vehiculoRepository.update(alquiler.vehiculo_id, {
         estado: VehiculoEstado.INSPECCION,
@@ -621,6 +664,9 @@ export class AlquileresService {
         estado: VehiculoEstado.LIMPIEZA,
       });
     }
+
+    alquiler.estado = AlquilerEstado.EN_REVISION;
+    await this.alquilerRepository.save(alquiler);
 
     return this.findOne(id);
   }
@@ -638,7 +684,15 @@ export class AlquileresService {
       );
     }
 
-    // Verificar que no queden pagos pendientes (penalidades por daños)
+    const penalidadesPendientes = alquiler.penalidades?.filter(
+      (p) => p.estado === 'PENDIENTE',
+    );
+    if (penalidadesPendientes?.length) {
+      throw new BadRequestException(
+        'Existen penalidades pendientes de pago. Deben ser liquidadas antes de completar la devolución.',
+      );
+    }
+
     const pagosPendientes = alquiler.pagos?.filter(
       (p) => p.estado_pago === 'PENDIENTE' && p.tipo_pago === 'PENALIDAD',
     );
@@ -651,7 +705,6 @@ export class AlquileresService {
     alquiler.estado = AlquilerEstado.DEVUELTO_COMPLETADO;
     await this.alquilerRepository.save(alquiler);
 
-    // Actualizar vehículo: kilometraje, sucursal, DISPONIBLE
     await this.vehiculoRepository.update(alquiler.vehiculo_id, {
       kilometraje: alquiler.kilometraje_final ?? alquiler.kilometraje_inicial,
       sucursal_actual: { id: alquiler.sucursal_devolucion_id },
@@ -685,12 +738,10 @@ export class AlquileresService {
     alquiler.observaciones = dto.motivo ?? alquiler.observaciones;
     await this.alquilerRepository.save(alquiler);
 
-    // Devolver vehículo a DISPONIBLE al cancelar
     await this.vehiculoRepository.update(alquiler.vehiculo_id, {
       estado: VehiculoEstado.DISPONIBLE,
     });
 
-    // Si tenía reserva pagada, reembolsar
     if (alquiler.pagos?.length) {
       for (const pago of alquiler.pagos) {
         if (pago.estado_pago === 'PAGADO' && pago.tipo_pago === 'RESERVA') {
@@ -703,10 +754,229 @@ export class AlquileresService {
     return this.findOne(id);
   }
 
+  async getReporteDevolucion(id: string) {
+    const alquiler = await this.findOne(id);
+
+    const inspeccionEntrega = alquiler.inspecciones?.find(
+      (i) => i.tipo_inspeccion === 'ENTREGA',
+    );
+    const inspeccionDevolucion = alquiler.inspecciones?.find(
+      (i) => i.tipo_inspeccion === 'DEVOLUCION',
+    );
+
+    let comparacion: any = null;
+    if (inspeccionEntrega && inspeccionDevolucion) {
+      const accesoriosFaltantes: {
+        nombre: string;
+        estabaPresente: boolean;
+        estaPresente: boolean;
+      }[] = [];
+
+      for (const accEntrega of inspeccionEntrega.accesorios ?? []) {
+        const accDevolucion = inspeccionDevolucion.accesorios?.find(
+          (a) => a.nombre_accesorio === accEntrega.nombre_accesorio,
+        );
+        if (accDevolucion && accEntrega.presente && !accDevolucion.presente) {
+          accesoriosFaltantes.push({
+            nombre: accEntrega.nombre_accesorio,
+            estabaPresente: accEntrega.presente,
+            estaPresente: accDevolucion.presente,
+          });
+        }
+      }
+
+      const kmRecorridos =
+        inspeccionDevolucion.kilometraje - inspeccionEntrega.kilometraje;
+      const combustibleEntrega = this.parseCombustible(
+        inspeccionEntrega.nivel_combustible,
+      );
+      const combustibleDevolucion = this.parseCombustible(
+        inspeccionDevolucion.nivel_combustible,
+      );
+      const diferenciaCombustible = combustibleEntrega - combustibleDevolucion;
+
+      comparacion = {
+        km_entrega: inspeccionEntrega.kilometraje,
+        km_devolucion: inspeccionDevolucion.kilometraje,
+        km_recorridos: Math.max(0, kmRecorridos),
+        combustible_entrega: inspeccionEntrega.nivel_combustible,
+        combustible_devolucion: inspeccionDevolucion.nivel_combustible,
+        combustible_entrega_porcentaje: combustibleEntrega,
+        combustible_devolucion_porcentaje: combustibleDevolucion,
+        diferencia_combustible_porcentaje: Math.max(0, diferenciaCombustible),
+        accesorios_faltantes: accesoriosFaltantes,
+      };
+    }
+
+    const totalPenalidades = (alquiler.penalidades ?? []).reduce(
+      (sum, p) => sum + Number(p.monto),
+      0,
+    );
+    const totalDanos = (alquiler.danos ?? []).reduce(
+      (sum, d) => sum + Number(d.costo),
+      0,
+    );
+
+    return {
+      alquiler: {
+        id: alquiler.id,
+        cliente: alquiler.cliente,
+        vehiculo: alquiler.vehiculo,
+        estado: alquiler.estado,
+        fecha_inicio_programada: alquiler.fecha_inicio_programada,
+        fecha_fin_programada: alquiler.fecha_fin_programada,
+        fecha_retorno_real: alquiler.fecha_retorno_real,
+      },
+      inspeccion_entrega: inspeccionEntrega ?? null,
+      inspeccion_devolucion: inspeccionDevolucion ?? null,
+      comparacion,
+      penalidades: alquiler.penalidades ?? [],
+      danos: alquiler.danos ?? [],
+      totales: {
+        total_penalidades: totalPenalidades,
+        total_danos: totalDanos,
+        gran_total: totalPenalidades + totalDanos,
+      },
+    };
+  }
+
+  async cobrarPenalidades(alquilerId: string, dto: { metodo_pago: string }) {
+    const alquiler = await this.findOne(alquilerId);
+
+    const penalidadesPendientes = alquiler.penalidades?.filter(
+      (p) => p.estado === 'PENDIENTE',
+    );
+    if (!penalidadesPendientes?.length) {
+      throw new BadRequestException('No hay penalidades pendientes');
+    }
+
+    const total = penalidadesPendientes.reduce(
+      (sum, p) => sum + Number(p.monto),
+      0,
+    );
+
+    const pago = this.pagoRepository.create({
+      alquiler: { id: alquilerId } as Alquiler,
+      monto: total,
+      metodo_pago: dto.metodo_pago,
+      estado_pago: 'PAGADO',
+      tipo_pago: 'PENALIDAD',
+      transaccion_referencia: null,
+      fecha_pago: getPeruvianNow(),
+    });
+    await this.pagoRepository.save(pago);
+
+    await this.penalidadRepository.update(
+      { alquiler_id: alquilerId, estado: 'PENDIENTE' },
+      { estado: 'PAGADO' },
+    );
+
+    return this.findOne(alquilerId);
+  }
+
+  // ── Penalidades automáticas ─────────────────────────────────────
+
+  private async generarPenalidades(
+    alquilerId: string,
+    entrega: Inspeccion,
+    devolucion: Inspeccion,
+  ): Promise<PenalidadAlquiler[]> {
+    const penalidades: PenalidadAlquiler[] = [];
+    const configs = await this.penalidadesService.getConfiguraciones();
+
+    const kmRecorridos = devolucion.kilometraje - entrega.kilometraje;
+    if (kmRecorridos < 0) {
+      penalidades.push({
+        alquiler_id: alquilerId,
+        tipo_penalidad: 'KM_EXCEDENTE',
+        concepto: `Kilometraje devolución (${devolucion.kilometraje}) menor que entrega (${entrega.kilometraje}) — inconsistencia`,
+        monto: 100,
+        estado: 'PENDIENTE',
+      } as PenalidadAlquiler);
+    }
+
+    const combustibleEntrega = this.parseCombustible(entrega.nivel_combustible);
+    const combustibleDevolucion = this.parseCombustible(
+      devolucion.nivel_combustible,
+    );
+    const diffCombustible = combustibleEntrega - combustibleDevolucion;
+
+    if (diffCombustible > 0) {
+      const configCombustible = configs.find(
+        (c) => c.tipo_penalidad === 'COMBUSTIBLE',
+      );
+      if (configCombustible) {
+        const unidadesFaltantes = Math.ceil(diffCombustible / 25);
+        const monto = unidadesFaltantes * Number(configCombustible.monto);
+        penalidades.push({
+          alquiler_id: alquilerId,
+          tipo_penalidad: 'COMBUSTIBLE',
+          concepto: `Falta de combustible: se entregó con ${entrega.nivel_combustible} y devolvió con ${devolucion.nivel_combustible}`,
+          monto,
+          estado: 'PENDIENTE',
+        } as PenalidadAlquiler);
+      }
+    }
+
+    for (const accEntrega of entrega.accesorios ?? []) {
+      if (!accEntrega.presente) continue;
+      const accDevolucion = devolucion.accesorios?.find(
+        (a) => a.nombre_accesorio === accEntrega.nombre_accesorio,
+      );
+      if (!accDevolucion || !accDevolucion.presente) {
+        const configAcc = configs.find(
+          (c) =>
+            c.tipo_penalidad === 'ACCESORIO_FALTANTE' &&
+            accEntrega.nombre_accesorio.includes(
+              c.concepto
+                .replace(' faltante', '')
+                .replace('Llanta de repuesto', 'Llanta')
+                .replace('Gata/herramientas', 'Gata')
+                .replace('Triángulo de seguridad', 'Triángulo'),
+            ),
+        );
+        const monto = configAcc
+          ? Number(configAcc.monto)
+          : accEntrega.nombre_accesorio.toLowerCase().includes('llanta')
+            ? 250
+            : accEntrega.nombre_accesorio.toLowerCase().includes('gata')
+              ? 80
+              : 60;
+
+        penalidades.push({
+          alquiler_id: alquilerId,
+          tipo_penalidad: 'ACCESORIO_FALTANTE',
+          concepto: `${accEntrega.nombre_accesorio} faltante en la devolución`,
+          monto,
+          estado: 'PENDIENTE',
+        } as PenalidadAlquiler);
+      }
+    }
+
+    for (const p of penalidades) {
+      const saved = this.penalidadRepository.create(p);
+      await this.penalidadRepository.save(saved);
+    }
+
+    return penalidades;
+  }
+
+  private parseCombustible(valor: string): number {
+    if (!valor) return 0;
+    const partes = valor.split('/');
+    if (partes.length === 2) {
+      const num = parseInt(partes[0], 10);
+      const den = parseInt(partes[1], 10);
+      if (den > 0) return (num / den) * 100;
+    }
+    const num = parseInt(valor.replace('%', ''), 10);
+    return isNaN(num) ? 0 : num;
+  }
+
   // ── Auto-cancelar reservas no recogidas (no-show) ──────────────
 
   async revisarVencidas(): Promise<number> {
-    const ahora = new Date();
+    const ahora = getPeruvianNow();
     const vencidas = await this.alquilerRepository
       .createQueryBuilder('a')
       .where('a.estado = :estado', { estado: AlquilerEstado.RESERVADO })
@@ -716,7 +986,6 @@ export class AlquileresService {
     for (const alquiler of vencidas) {
       alquiler.estado = AlquilerEstado.INCUMPLIDO;
       await this.alquilerRepository.save(alquiler);
-      // Devolver vehículo a disponible
       await this.vehiculoRepository.update(alquiler.vehiculo_id, {
         estado: VehiculoEstado.DISPONIBLE,
       });

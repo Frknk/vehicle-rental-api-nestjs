@@ -107,13 +107,17 @@ export class DashboardService {
       .where('r.nombre = :role', { role: RolesEnum.CLIENTE });
 
     if (user.role === RolesEnum.EMPLEADO && user.sucursalIds?.length) {
-      qb.innerJoin('u.perfil', 'p_cliente')
-        .andWhere('p_cliente.sucursal_id IN (:...sucursalIds)', {
+      qb.innerJoin('u.perfil', 'p_cliente').andWhere(
+        'p_cliente.sucursal_id IN (:...sucursalIds)',
+        {
           sucursalIds: user.sucursalIds,
-        });
+        },
+      );
     } else if (user.role !== RolesEnum.SUPER_ADMIN && user.empresaId) {
-      qb.innerJoin('u.perfil', 'p_cliente')
-        .andWhere('p_cliente.empresa_id = :empresaId', { empresaId: user.empresaId });
+      qb.innerJoin('u.perfil', 'p_cliente').andWhere(
+        'p_cliente.empresa_id = :empresaId',
+        { empresaId: user.empresaId },
+      );
     }
 
     return qb.getCount();

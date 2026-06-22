@@ -3,11 +3,14 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  OneToMany,
   JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
 import { Alquiler } from 'src/modules/alquileres/entities/alquiler.entity';
 import { User } from 'src/modules/users/entities/user.entity';
+import { InspeccionAccesorio } from './inspeccion-accesorio.entity';
+import { InspeccionFoto } from './inspeccion-foto.entity';
 
 @Entity('inspecciones')
 export class Inspeccion {
@@ -40,15 +43,6 @@ export class Inspeccion {
   @Column({ type: 'varchar', length: 10 })
   nivel_combustible: string;
 
-  @Column({ type: 'bit', default: true })
-  tiene_llanta_repuesto: boolean;
-
-  @Column({ type: 'bit', default: true })
-  tiene_gata_herramientas: boolean;
-
-  @Column({ type: 'bit', default: true })
-  tiene_triangulo_seguridad: boolean;
-
   @Column({ type: 'varchar', length: 255, default: 'SIN DAÑOS' })
   estado_carroceria: string;
 
@@ -58,8 +52,11 @@ export class Inspeccion {
   @Column({ type: 'varchar', length: 500, nullable: true })
   observaciones: string | null;
 
-  @Column({ type: 'nvarchar', length: 'max', nullable: true })
-  fotos_json_urls: string | null;
+  @OneToMany(() => InspeccionAccesorio, (a) => a.inspeccion, { cascade: true })
+  accesorios: InspeccionAccesorio[];
+
+  @OneToMany(() => InspeccionFoto, (f) => f.inspeccion, { cascade: true })
+  fotos: InspeccionFoto[];
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;

@@ -10,6 +10,8 @@ import { Pago } from 'src/modules/pagos/entities/pago.entity';
 import { ClienteBloqueado } from 'src/modules/clientes-bloqueados/entities/cliente-bloqueado.entity';
 import { DanoAlquiler } from 'src/modules/danos/entities/dano-alquiler.entity';
 import { DocumentoUsuario } from 'src/modules/documentos-usuario/entities/documento-usuario.entity';
+import { PenalidadAlquiler } from 'src/modules/penalidades/entities/penalidad-alquiler.entity';
+import { PenalidadesModule } from 'src/modules/penalidades/penalidades.module';
 import { AlquileresService } from './alquileres.service';
 import { AlquileresController } from './alquileres.controller';
 
@@ -26,7 +28,9 @@ import { AlquileresController } from './alquileres.controller';
       ClienteBloqueado,
       DanoAlquiler,
       DocumentoUsuario,
+      PenalidadAlquiler,
     ]),
+    PenalidadesModule,
   ],
   controllers: [AlquileresController],
   providers: [AlquileresService],

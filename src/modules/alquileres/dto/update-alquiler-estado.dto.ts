@@ -1,6 +1,7 @@
 import {
   IsOptional,
   IsString,
+  IsNotEmpty,
   IsInt,
   Min,
   IsUUID,
@@ -8,8 +9,37 @@ import {
   ValidateNested,
   MaxLength,
   IsNumber,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+class AccesorioDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  nombre_accesorio: string;
+
+  @IsOptional()
+  @IsBoolean()
+  presente?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  observacion?: string;
+}
+
+class FotoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  tipo_foto: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  url: string;
+}
 
 class InspeccionEntregaDto {
   @IsInt()
@@ -18,15 +48,6 @@ class InspeccionEntregaDto {
 
   @IsString()
   nivel_combustible: string;
-
-  @IsOptional()
-  tiene_llanta_repuesto?: boolean;
-
-  @IsOptional()
-  tiene_gata_herramientas?: boolean;
-
-  @IsOptional()
-  tiene_triangulo_seguridad?: boolean;
 
   @IsString()
   @IsOptional()
@@ -40,6 +61,18 @@ class InspeccionEntregaDto {
   @IsOptional()
   @MaxLength(500)
   observaciones?: string;
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => AccesorioDto)
+  accesorios?: AccesorioDto[];
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => FotoDto)
+  fotos?: FotoDto[];
 }
 
 export class EntregarAlquilerDto {
@@ -60,15 +93,6 @@ class InspeccionDevolucionDto {
   @IsString()
   nivel_combustible: string;
 
-  @IsOptional()
-  tiene_llanta_repuesto?: boolean;
-
-  @IsOptional()
-  tiene_gata_herramientas?: boolean;
-
-  @IsOptional()
-  tiene_triangulo_seguridad?: boolean;
-
   @IsString()
   @IsOptional()
   estado_carroceria?: string;
@@ -81,6 +105,18 @@ class InspeccionDevolucionDto {
   @IsOptional()
   @MaxLength(500)
   observaciones?: string;
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => AccesorioDto)
+  accesorios?: AccesorioDto[];
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => FotoDto)
+  fotos?: FotoDto[];
 }
 
 class DanoReportDto {

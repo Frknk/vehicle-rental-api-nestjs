@@ -22,10 +22,13 @@ import { DanosModule } from './modules/danos/danos.module';
 import { CalificacionesModule } from './modules/calificaciones/calificaciones.module';
 import { ClientesBloqueadosModule } from './modules/clientes-bloqueados/clientes-bloqueados.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { PenalidadesModule } from './modules/penalidades/penalidades.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
 import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
 import { ServiciosAdicionalesService } from './modules/servicios-adicionales/servicios-adicionales.service';
+import { PenalidadesService } from './modules/penalidades/penalidades.service';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 
@@ -70,6 +73,8 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     CalificacionesModule,
     ClientesBloqueadosModule,
     DashboardModule,
+    PenalidadesModule,
+    UploadsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
@@ -82,6 +87,7 @@ export class AppModule implements OnModuleInit {
     private readonly permisosService: PermisosService,
     private readonly categoriasVehiculosService: CategoriasVehiculosService,
     private readonly serviciosAdicionalesService: ServiciosAdicionalesService,
+    private readonly penalidadesService: PenalidadesService,
   ) {}
 
   async onModuleInit() {
@@ -89,5 +95,6 @@ export class AppModule implements OnModuleInit {
     await this.permisosService.seedPermisos();
     await this.categoriasVehiculosService.seedDefaults();
     await this.serviciosAdicionalesService.seedDefaults();
+    await this.penalidadesService.seedDefaults();
   }
 }

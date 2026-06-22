@@ -6,8 +6,39 @@ import {
   Min,
   IsUUID,
   MaxLength,
+  IsArray,
+  ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+class AccesorioDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  nombre_accesorio: string;
+
+  @IsOptional()
+  @IsBoolean()
+  presente?: boolean;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(255)
+  observacion?: string;
+}
+
+class FotoDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  tipo_foto: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  url: string;
+}
 
 export class CreateInspeccionDto {
   @IsUUID()
@@ -26,15 +57,6 @@ export class CreateInspeccionDto {
   @IsNotEmpty()
   nivel_combustible: string;
 
-  @IsOptional()
-  tiene_llanta_repuesto?: boolean;
-
-  @IsOptional()
-  tiene_gata_herramientas?: boolean;
-
-  @IsOptional()
-  tiene_triangulo_seguridad?: boolean;
-
   @IsString()
   @IsOptional()
   @MaxLength(255)
@@ -50,7 +72,15 @@ export class CreateInspeccionDto {
   @MaxLength(500)
   observaciones?: string;
 
-  @IsString()
+  @IsArray()
   @IsOptional()
-  fotos_json_urls?: string;
+  @ValidateNested({ each: true })
+  @Type(() => AccesorioDto)
+  accesorios?: AccesorioDto[];
+
+  @IsArray()
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => FotoDto)
+  fotos?: FotoDto[];
 }

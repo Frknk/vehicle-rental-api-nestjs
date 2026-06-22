@@ -29,6 +29,7 @@ import { PermisosCodigo } from 'src/modules/permisos/constants/permisos.constant
 import { CurrentUser } from 'src/common/decorators/current-user.decorator';
 import { Public } from 'src/common/decorators/public.decorator';
 import type { AuthUser } from 'src/common/interfaces/auth-user.interface';
+import { CreatePagoPenalidadDto } from './dto/create-pago-penalidad.dto';
 
 @Controller('alquileres')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -134,5 +135,26 @@ export class AlquileresController {
   ) {
     const data = await this.alquileresService.anular(id, dto, user);
     return createSuccessResponse(data, 'Reserva anulada');
+  }
+
+  @Get(':id/reporte-devolucion')
+  @Requiere(PermisosCodigo.Vehiculo.View)
+  async getReporteDevolucion(
+    @Param('id', ParseUUIDAllPipe) id: string,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    const data = await this.alquileresService.getReporteDevolucion(id);
+    return createSuccessResponse(data, 'Reporte de devolución obtenido');
+  }
+
+  @Patch(':id/cobrar-penalidades')
+  @Requiere(PermisosCodigo.Vehiculo.Update)
+  async cobrarPenalidades(
+    @Param('id', ParseUUIDAllPipe) id: string,
+    @Body() dto: CreatePagoPenalidadDto,
+    @CurrentUser() _user: AuthUser,
+  ) {
+    const data = await this.alquileresService.cobrarPenalidades(id, dto);
+    return createSuccessResponse(data, 'Penalidades cobradas correctamente');
   }
 }

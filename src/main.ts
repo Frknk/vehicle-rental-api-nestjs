@@ -1,3 +1,4 @@
+import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
@@ -22,6 +23,12 @@ async function bootstrap() {
     origin: process.env.CORS_ORIGIN ?? true,
     credentials: true,
   });
+
+  // =========================================
+  // STATIC FILES (uploads)
+  // =========================================
+
+  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads' });
 
   // =========================================
   // VALIDATION PIPE

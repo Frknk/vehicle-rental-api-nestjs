@@ -17,6 +17,7 @@ import { Pago } from 'src/modules/pagos/entities/pago.entity';
 import { IncidenciaAlquiler } from 'src/modules/incidencias/entities/incidencia-alquiler.entity';
 import { DanoAlquiler } from 'src/modules/danos/entities/dano-alquiler.entity';
 import { CalificacionAlquiler } from 'src/modules/calificaciones/entities/calificacion-alquiler.entity';
+import { PenalidadAlquiler } from 'src/modules/penalidades/entities/penalidad-alquiler.entity';
 
 export enum AlquilerEstado {
   PENDIENTE_PAGO = 'PENDIENTE_PAGO',
@@ -63,7 +64,7 @@ export class Alquiler {
   @Column()
   sucursal_devolucion_id: string;
 
-  @Column({ type: 'datetime2', default: () => 'SYSDATETIME()' })
+  @Column({ type: 'datetime2' })
   fecha_reserva: Date;
 
   @Column({ type: 'datetime2' })
@@ -135,6 +136,9 @@ export class Alquiler {
 
   @OneToMany(() => CalificacionAlquiler, (c) => c.alquiler)
   calificaciones: CalificacionAlquiler[];
+
+  @OneToMany(() => PenalidadAlquiler, (p) => p.alquiler)
+  penalidades: PenalidadAlquiler[];
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;
