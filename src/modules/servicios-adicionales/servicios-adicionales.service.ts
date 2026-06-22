@@ -60,4 +60,23 @@ export class ServiciosAdicionalesService {
     await this.repo.remove(entity);
     return { message: 'Servicio adicional eliminado' };
   }
+
+  async seedDefaults(): Promise<void> {
+    const count = await this.repo.count();
+    if (count > 0) return;
+
+    const defaults: Partial<ServicioAdicional>[] = [
+      { nombre: 'GPS / Navegador', descripcion: 'Sistema de navegación GPS portátil', precio: 15.00, tipo_cobro: 'DIARIO', esta_activo: true },
+      { nombre: 'Silla de bebé', descripcion: 'Silla de seguridad infantil', precio: 10.00, tipo_cobro: 'DIARIO', esta_activo: true },
+      { nombre: 'Conductor adicional', descripcion: 'Registro de un segundo conductor autorizado', precio: 25.00, tipo_cobro: 'DIARIO', esta_activo: true },
+      { nombre: 'Tanque lleno (combustible)', descripcion: 'Recibe el vehículo con tanque lleno de combustible', precio: 120.00, tipo_cobro: 'UNICO', esta_activo: true },
+      { nombre: 'Cobertura a terceros (SD)', descripcion: 'Cobertura ampliada de seguro a terceros sin deducible', precio: 30.00, tipo_cobro: 'DIARIO', esta_activo: true },
+      { nombre: 'Lavado y desinfección', descripcion: 'Lavado completo y desinfección interior del vehículo', precio: 35.00, tipo_cobro: 'UNICO', esta_activo: true },
+    ];
+
+    for (const item of defaults) {
+      const entity = this.repo.create(item);
+      await this.repo.save(entity);
+    }
+  }
 }

@@ -25,6 +25,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { RolesService } from './modules/roles/roles.service';
 import { PermisosService } from './modules/permisos/permisos.service';
 import { CategoriasVehiculosService } from './modules/categorias-vehiculos/categorias-vehiculos.service';
+import { ServiciosAdicionalesService } from './modules/servicios-adicionales/servicios-adicionales.service';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 
@@ -80,11 +81,13 @@ export class AppModule implements OnModuleInit {
     private readonly rolesService: RolesService,
     private readonly permisosService: PermisosService,
     private readonly categoriasVehiculosService: CategoriasVehiculosService,
+    private readonly serviciosAdicionalesService: ServiciosAdicionalesService,
   ) {}
 
   async onModuleInit() {
     await this.rolesService.seedRoles();
     await this.permisosService.seedPermisos();
     await this.categoriasVehiculosService.seedDefaults();
+    await this.serviciosAdicionalesService.seedDefaults();
   }
 }
