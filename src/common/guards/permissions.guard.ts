@@ -8,7 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { PERMISOS_REQUERIDOS_KEY } from '../decorators/requiere.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AuthUser } from '../interfaces/auth-user.interface';
-import { PermisosService } from 'src/modules/permisos/permisos.service';
+import { PermisosService } from 'src/modules/api/permisos/permisos.service';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {

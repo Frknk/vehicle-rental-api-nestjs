@@ -1,4 +1,4 @@
-import { RolesEnum } from 'src/modules/roles/enum/roles.enum';
+import { RolesEnum } from 'src/database/enums/roles.enum';
 
 export interface AuthUser {
   id: string;

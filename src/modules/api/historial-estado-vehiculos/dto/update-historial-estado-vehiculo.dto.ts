@@ -1,0 +1,36 @@
+import {
+  IsUUID,
+  IsString,
+  IsOptional,
+  MaxLength,
+  IsDateString,
+} from 'class-validator';
+
+export class UpdateHistorialEstadoVehiculoDto {
+  @IsUUID()
+  @IsOptional()
+  vehiculo_id?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  estado_anterior?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  estado_nuevo?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  motivo?: string;
+
+  @IsUUID()
+  @IsOptional()
+  usuario_id?: string;
+
+  @IsDateString()
+  @IsOptional()
+  fecha_cambio?: string;
+}
