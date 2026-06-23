@@ -13,6 +13,7 @@ import { BuscarReservasDto, ReservasQueryDto } from './dto/reservas-query.dto';
 import { Vehiculo } from 'src/database/entities/vehiculo.entity';
 import { VehiculoEstado } from 'src/database/enums/vehiculo-estado.enum';
 import { User } from 'src/database/entities/user.entity';
+import { EmpleadoSucursal } from 'src/database/entities/empleado-sucursal.entity';
 import { Pago } from 'src/database/entities/pago.entity';
 import { AuthUser } from 'src/common/interfaces/auth-user.interface';
 import { RolesEnum } from 'src/database/enums/roles.enum';
@@ -245,6 +246,11 @@ export class ReservasService {
           { nombre: `%${query.nombre}%` },
         );
       }
+      if (query.placa) {
+        qb.andWhere('vehiculo.placa LIKE :placa', {
+          placa: `%${query.placa}%`,
+        });
+      }
     });
   }
 
@@ -391,30 +397,48 @@ export class ReservasService {
       throw new BadRequestException('La reserva ya tiene un alquiler asociado');
     }
 
+    // Validate employee belongs to sucursal_recojo (only EMPLEADO role must be assigned)
+    if (
+      actor.role !== RolesEnum.SUPER_ADMIN &&
+      actor.role !== RolesEnum.ADMIN
+    ) {
+      const asignacion = await this.dataSource.manager.findOne(
+        EmpleadoSucursal,
+        {
+          where: {
+            empleado_id: actor.id,
+            sucursal_id: reserva.sucursal_recojo_id,
+            esta_activo: true,
+          },
+        },
+      );
+      if (!asignacion) {
+        throw new ForbiddenException('No perteneces a la sucursal de recojo');
+      }
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
+      // Create alquiler in PENDIENTE_ENTREGA state.
+      // Vehicle stays RESERVADO and reserva stays PAGADA until employee confirms physical delivery.
       const alquiler = this.reservaRepo.createAlquilerEntity({
         reserva: { id: reserva.id } as Reserva,
         estado: 'PENDIENTE_ENTREGA' as any,
       });
       const savedAlquiler = await queryRunner.manager.save(alquiler);
 
+      // Link existing payments to the alquiler
       await queryRunner.manager.update(
         Pago,
         { reserva_id: reserva.id },
         { alquiler_id: savedAlquiler.id },
       );
 
-      await queryRunner.manager.update(Reserva, reserva.id, {
-        estado: ReservaEstado.EN_CURSO,
-      });
-
-      await queryRunner.manager.update(Vehiculo, reserva.vehiculo_id, {
-        estado: VehiculoEstado.EN_USO,
-      });
+      // NOTE: Vehicle remains RESERVADO and reserva remains PAGADA.
+      // State transitions to EN_USO / EN_CURSO happen in alquileres.service.ts#entregar()
 
       await queryRunner.commitTransaction();
       return { id: savedAlquiler.id, reserva: { id: reserva.id } };

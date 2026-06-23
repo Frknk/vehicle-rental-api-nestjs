@@ -22,7 +22,12 @@ export class LiquidacionesRepository {
     return this.repo.findOne({ where: { id } });
   }
 
-  async findAll(query?: { page?: number; limit?: number }): Promise<{
+  async findAll(query?: {
+    page?: number;
+    limit?: number;
+    alquiler_id?: string;
+    reserva_id?: string;
+  }): Promise<{
     data: LiquidacionFinal[];
     total: number;
     page: number;
@@ -32,7 +37,12 @@ export class LiquidacionesRepository {
     const limit = Number(query?.limit) || 50;
     const skip = (page - 1) * limit;
 
+    const where: { alquiler_id?: string; reserva_id?: string } = {};
+    if (query?.alquiler_id) where.alquiler_id = query.alquiler_id;
+    if (query?.reserva_id) where.reserva_id = query.reserva_id;
+
     const [data, total] = await this.repo.findAndCount({
+      where,
       skip,
       take: limit,
       order: { fecha_creacion: 'DESC' },

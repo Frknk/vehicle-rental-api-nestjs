@@ -22,8 +22,11 @@ export class ContratoAlquiler {
   @Column()
   alquiler_id: string;
 
-  @Column({ type: 'varbinary', length: 'max' })
-  archivo: Buffer;
+  @Column({ type: 'varbinary', length: 'max', nullable: true })
+  archivo: Buffer | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  url_archivo: string | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   nombre_archivo: string | null;

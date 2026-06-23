@@ -13,6 +13,7 @@ export class ContratosAlquilerService {
       alquiler_id: dto.alquiler_id,
       nombre_archivo: dto.nombre_archivo ?? null,
       mime_type: dto.mime_type ?? null,
+      url_archivo: dto.url_archivo ?? null,
       acepta_terminos: dto.acepta_terminos ?? false,
       acepta_politica_danos: dto.acepta_politica_danos ?? false,
       acepta_contrato: dto.acepta_contrato ?? false,

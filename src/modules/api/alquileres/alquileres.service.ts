@@ -20,6 +20,8 @@ import { DevolucionFoto } from 'src/database/entities/devolucion-foto.entity';
 import { CargoAdicional } from 'src/database/entities/cargo-adicional.entity';
 import { LiquidacionFinal } from 'src/database/entities/liquidacion-final.entity';
 import { TareaOperativaVehiculo } from 'src/database/entities/tarea-operativa-vehiculo.entity';
+import { VehiculoEstadoOperativo } from 'src/database/entities/vehiculo-estado-operativo.entity';
+import { EmpleadoSucursal } from 'src/database/entities/empleado-sucursal.entity';
 import { Vehiculo } from 'src/database/entities/vehiculo.entity';
 import { Reserva, ReservaEstado } from 'src/database/entities/reserva.entity';
 import { CreateAlquilerDto } from './dto/create-alquiler.dto';
@@ -99,6 +101,7 @@ export class AlquileresService {
       .createQueryBuilder(Alquiler, 'a')
       .leftJoinAndSelect('a.reserva', 'reserva')
       .leftJoinAndSelect('reserva.cliente', 'cliente')
+      .leftJoinAndSelect('cliente.perfil', 'perfil')
       .leftJoinAndSelect('reserva.vehiculo', 'vehiculo')
       .leftJoinAndSelect('reserva.sucursal_recojo', 'sucursal_recojo')
       .leftJoinAndSelect('reserva.sucursal_devolucion', 'sucursal_devolucion')
@@ -125,7 +128,7 @@ export class AlquileresService {
       where: { id },
       relations: {
         reserva: {
-          cliente: true,
+          cliente: { perfil: true },
           vehiculo: { categoria: true },
           sucursal_recojo: true,
           sucursal_devolucion: true,
@@ -153,6 +156,29 @@ export class AlquileresService {
       throw new ForbiddenException('No puedes realizar entregas');
     }
 
+    // Validate employee belongs to sucursal_recojo (Plan §11)
+    if (![RolesEnum.SUPER_ADMIN, RolesEnum.CLIENTE].includes(actor.role)) {
+      const alquilerCheck = await this.dataSource.manager.findOne(Alquiler, {
+        where: { id },
+        relations: { reserva: { sucursal_recojo: true } },
+      });
+      if (alquilerCheck) {
+        const asignacion = await this.dataSource.manager.findOne(
+          EmpleadoSucursal,
+          {
+            where: {
+              empleado_id: actor.id,
+              sucursal_id: alquilerCheck.reserva.sucursal_recojo_id,
+              esta_activo: true,
+            },
+          },
+        );
+        if (!asignacion) {
+          throw new ForbiddenException('No perteneces a la sucursal de recojo');
+        }
+      }
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -170,12 +196,19 @@ export class AlquileresService {
 
       const reserva = alquiler.reserva;
 
-      // 1. Create Entrega record
+      // 1. Create Entrega record (auto-populate from vehiculo if not provided)
+      const vehiculoData = reserva.vehiculo;
+      const kmInicial =
+        dto.kilometraje_inicial || vehiculoData?.kilometraje || 0;
+      const combInicial =
+        dto.combustible_inicial_pct ||
+        vehiculoData?.combustible_actual_pct ||
+        100;
       const entrega = manager.create(Entrega, {
         alquiler_id: id,
         empleado_id: actor.id,
-        kilometraje_inicial: dto.kilometraje_inicial,
-        combustible_inicial_pct: dto.combustible_inicial_pct,
+        kilometraje_inicial: kmInicial,
+        combustible_inicial_pct: combInicial,
         observaciones: dto.observaciones ?? null,
         firma_cliente: dto.firma_cliente ?? false,
         firma_empleado: dto.firma_empleado ?? false,
@@ -217,14 +250,15 @@ export class AlquileresService {
         where: { id: reserva.vehiculo_id },
       });
       if (vehiculo) {
+        const estadoAnteriorVehiculo = vehiculo.estado;
         vehiculo.estado = VehiculoEstado.EN_USO;
         await manager.save(vehiculo);
 
         const histV = manager.create(HistorialEstadoVehiculo, {
           vehiculo_id: vehiculo.id,
-          estado_anterior: VehiculoEstado.RESERVADO,
+          estado_anterior: estadoAnteriorVehiculo,
           estado_nuevo: VehiculoEstado.EN_USO,
-          motivo: 'Entrega de vehículo',
+          motivo: 'Entrega de vehículo al cliente',
           usuario_id: actor.id,
         });
         await manager.save(histV);
@@ -284,6 +318,16 @@ export class AlquileresService {
         alquiler.estado,
         AlquilerEstado.PENDIENTE_DEVOLUCION,
       );
+
+      // 0. Validate kilometraje_final > kilometraje_inicial
+      const entrega = await manager.findOne(Entrega, {
+        where: { alquiler_id: id },
+      });
+      if (entrega && dto.kilometraje_final <= entrega.kilometraje_inicial) {
+        throw new BadRequestException(
+          `El kilometraje final (${dto.kilometraje_final}) debe ser mayor al kilometraje inicial (${entrega.kilometraje_inicial})`,
+        );
+      }
 
       // 1. Create Devolucion record
       const devolucion = manager.create(Devolucion, {
@@ -385,8 +429,13 @@ export class AlquileresService {
         where: { alquiler_id: id },
       });
 
-      // 3. Auto-create cargos based on devolucion data
-      let montoCargos = 0;
+      // 3. Auto-create cargos based on devolucion data and include manual cargos.
+      const existingCargos = await manager.find(CargoAdicional, {
+        where: { alquiler_id: id },
+      });
+      let montoCargos = existingCargos
+        .filter((cargo) => cargo.estado !== 'ANULADO')
+        .reduce((sum, cargo) => sum + Number(cargo.monto), 0);
 
       if (devolucion && entrega) {
         // Cargo por combustible
@@ -412,7 +461,10 @@ export class AlquileresService {
         }
 
         // Cargo por daños
-        if (devolucion.danos_detectados) {
+        const hasManualDanoCargo = existingCargos.some(
+          (cargo) => cargo.tipo_cargo === 'DANO' && cargo.estado !== 'ANULADO',
+        );
+        if (devolucion.danos_detectados && !hasManualDanoCargo) {
           const cargoDano = manager.create(CargoAdicional, {
             alquiler_id: id,
             devolucion_id: devolucion.id,
@@ -479,23 +531,17 @@ export class AlquileresService {
         }
       }
 
-      // 4. Calculate total paid from pagos confirmados
-      const pagos = (await manager.find('Pago', {
-        where: { reserva_id: reserva.id, estado_pago: 'CONFIRMADO' },
-      })) as any[];
-      const totalPagado = pagos.reduce(
-        (sum: number, p: any) =>
-          sum +
-          Number(
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-            p.monto,
-          ),
-        0,
-      ) as number;
+      // 4. Calculate total paid from confirmed reservation payments.
+      const totalPagado = (reserva.pagos ?? [])
+        .filter((p) => ['PAGADO', 'CONFIRMADO'].includes(p.estado_pago))
+        .reduce((sum, p) => sum + Number(p.monto), 0);
 
       // 5. Create LiquidacionFinal
       const montoTotalReserva = Number(reserva.monto_total_estimado);
-      const saldoFinal = Math.max(0, montoCargos);
+      const saldoFinal = Math.max(
+        0,
+        montoTotalReserva + montoCargos - totalPagado,
+      );
 
       const liquidacion = manager.create(LiquidacionFinal, {
         alquiler_id: id,
@@ -521,7 +567,17 @@ export class AlquileresService {
         await manager.save(reservaEntity);
       }
 
-      // 8. Historial alquiler
+      // 8. Update Vehiculo → EN_REVISION
+      const vehiculo = await manager.findOne(Vehiculo, {
+        where: { id: reserva.vehiculo_id },
+      });
+      const estadoVehiculoAnterior = vehiculo?.estado;
+      if (vehiculo) {
+        vehiculo.estado = VehiculoEstado.EN_REVISION;
+        await manager.save(vehiculo);
+      }
+
+      // 9. Historiales
       const histAlq = manager.create(HistorialEstadoAlquiler, {
         alquiler_id: id,
         estado_anterior: AlquilerEstado.PENDIENTE_DEVOLUCION,
@@ -530,6 +586,28 @@ export class AlquileresService {
         usuario_id: actor.id,
       });
       await manager.save(histAlq);
+
+      if (reservaEntity) {
+        const histRes = manager.create(HistorialEstadoReserva, {
+          reserva_id: reservaEntity.id,
+          estado_anterior: ReservaEstado.EN_CURSO,
+          estado_nuevo: ReservaEstado.PENDIENTE_LIQUIDACION,
+          motivo: 'Liquidación preparada',
+          usuario_id: actor.id,
+        });
+        await manager.save(histRes);
+      }
+
+      if (vehiculo && estadoVehiculoAnterior) {
+        const histV = manager.create(HistorialEstadoVehiculo, {
+          vehiculo_id: vehiculo.id,
+          estado_anterior: estadoVehiculoAnterior,
+          estado_nuevo: VehiculoEstado.EN_REVISION,
+          motivo: 'Vehículo devuelto, pendiente de liquidación',
+          usuario_id: actor.id,
+        });
+        await manager.save(histV);
+      }
 
       await queryRunner.commitTransaction();
 
@@ -569,6 +647,19 @@ export class AlquileresService {
         where: { alquiler_id: id },
       });
 
+      const liquidacion = await manager.findOne(LiquidacionFinal, {
+        where: { alquiler_id: id },
+      });
+      if (
+        liquidacion &&
+        liquidacion.estado === 'PENDIENTE' &&
+        Number(liquidacion.saldo_final) > 0
+      ) {
+        throw new BadRequestException(
+          'No se puede finalizar con saldo de liquidación pendiente',
+        );
+      }
+
       // 2. Update Alquiler
       alquiler.estado = AlquilerEstado.FINALIZADO;
       if (!alquiler.fecha_fin_real) {
@@ -594,21 +685,89 @@ export class AlquileresService {
           vehiculo.kilometraje = devolucion.kilometraje_final;
           vehiculo.combustible_actual_pct = devolucion.combustible_final_pct;
         }
-        vehiculo.estado = VehiculoEstado.EN_REVISION;
+
+        // 4a. Conditional final vehicle estado (Plan §35)
+        const estaLimpio = devolucion?.limpio !== false;
+        const sinDanos = devolucion?.sin_danos_visibles !== false;
+        const sinLimpiezaPendiente = !devolucion?.requiere_limpieza;
+        const sinDanosDetectados = !devolucion?.danos_detectados;
+
+        let nuevoEstadoVehiculo: VehiculoEstado;
+        const estadoVehiculoAnterior = vehiculo.estado;
+
+        if (
+          estaLimpio &&
+          sinDanos &&
+          sinLimpiezaPendiente &&
+          sinDanosDetectados
+        ) {
+          nuevoEstadoVehiculo = VehiculoEstado.DISPONIBLE;
+        } else if (devolucion?.danos_detectados) {
+          nuevoEstadoVehiculo = VehiculoEstado.MANTENIMIENTO;
+        } else {
+          nuevoEstadoVehiculo = VehiculoEstado.EN_REVISION;
+        }
+
+        vehiculo.estado = nuevoEstadoVehiculo;
         await manager.save(vehiculo);
 
-        const histV = manager.create(HistorialEstadoVehiculo, {
-          vehiculo_id: vehiculo.id,
-          estado_anterior: VehiculoEstado.EN_USO,
-          estado_nuevo: VehiculoEstado.EN_REVISION,
-          motivo: 'Vehículo devuelto, pendiente de revisión',
-          usuario_id: actor.id,
-        });
-        await manager.save(histV);
+        // Final vehiculo historial (Plan §37)
+        if (estadoVehiculoAnterior !== nuevoEstadoVehiculo) {
+          const histV = manager.create(HistorialEstadoVehiculo, {
+            vehiculo_id: vehiculo.id,
+            estado_anterior: estadoVehiculoAnterior,
+            estado_nuevo: nuevoEstadoVehiculo,
+            motivo:
+              nuevoEstadoVehiculo === VehiculoEstado.DISPONIBLE
+                ? 'Vehículo listo para nuevo alquiler'
+                : nuevoEstadoVehiculo === VehiculoEstado.MANTENIMIENTO
+                  ? 'Vehículo requiere mantenimiento'
+                  : 'Vehículo pendiente de revisión',
+            usuario_id: actor.id,
+          });
+          await manager.save(histV);
+        }
       }
 
-      // 5. Create tareas_operativas
+      // 4b. Update vehiculo_estado_operativo (Plan §35)
+      if (devolucion) {
+        const existingOp = await manager.findOne(VehiculoEstadoOperativo, {
+          where: { vehiculo_id: reserva.vehiculo_id },
+        });
+        const opData = {
+          limpio: devolucion.limpio,
+          sin_danos_visibles: devolucion.sin_danos_visibles,
+          llanta_repuesto: devolucion.llanta_repuesto,
+          gata: devolucion.gata,
+          llave_ruedas: devolucion.llave_ruedas,
+          triangulo_seguridad: devolucion.triangulo_seguridad,
+          extintor: devolucion.extintor,
+          botiquin: devolucion.botiquin,
+          tanque_combustible:
+            devolucion.combustible_final_pct >= 75
+              ? 'COMPLETO'
+              : devolucion.combustible_final_pct >= 50
+                ? 'MEDIO'
+                : devolucion.combustible_final_pct >= 25
+                  ? 'BAJO'
+                  : 'VACIO',
+          fecha_actualizacion: getPeruvianNow(),
+        };
+        if (existingOp) {
+          Object.assign(existingOp, opData);
+          await manager.save(existingOp);
+        } else if (vehiculo) {
+          const nuevoOp = manager.create(VehiculoEstadoOperativo, {
+            vehiculo_id: vehiculo.id,
+            ...opData,
+          });
+          await manager.save(nuevoOp);
+        }
+      }
+
+      // 5. Create tareas_operativas (Plan §36)
       if (vehiculo && devolucion) {
+        const now = getPeruvianNow();
         if (devolucion.requiere_limpieza) {
           const tarea = manager.create(TareaOperativaVehiculo, {
             vehiculo_id: vehiculo.id,
@@ -617,6 +776,7 @@ export class AlquileresService {
             tipo_tarea: 'LIMPIEZA',
             descripcion: 'Limpieza posterior a devolución',
             estado: 'PENDIENTE',
+            fecha_programada: now,
           });
           await manager.save(tarea);
         }
@@ -625,18 +785,16 @@ export class AlquileresService {
             vehiculo_id: vehiculo.id,
             alquiler_id: id,
             sucursal_id: reserva.sucursal_devolucion_id,
-            tipo_tarea: 'REVISION',
+            tipo_tarea: 'MANTENIMIENTO',
             descripcion: 'Revisar daño reportado en devolución',
             estado: 'PENDIENTE',
+            fecha_programada: now,
           });
           await manager.save(tarea);
         }
       }
 
       // 6. Update LiquidacionFinal if exists and is PENDIENTE
-      const liquidacion = await manager.findOne(LiquidacionFinal, {
-        where: { alquiler_id: id },
-      });
       if (liquidacion && liquidacion.estado === 'PENDIENTE') {
         liquidacion.estado = 'SIN_SALDO';
         await manager.save(liquidacion);

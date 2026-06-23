@@ -86,6 +86,7 @@ export class ReservasRepository {
       .leftJoinAndSelect('servicios.servicio', 'servicio_adicional')
       .leftJoinAndSelect('reserva.conductores', 'conductores')
       .leftJoinAndSelect('reserva.pagos', 'pagos')
+      .leftJoinAndSelect('reserva.alquileres', 'alquileres')
       .orderBy('reserva.fecha_creacion', 'DESC');
 
     if (actor.role === RolesEnum.CLIENTE) {
@@ -271,6 +272,9 @@ export class ReservasRepository {
       .leftJoinAndSelect('reserva.cliente', 'cliente')
       .leftJoinAndSelect('cliente.perfil', 'perfil')
       .leftJoinAndSelect('reserva.vehiculo', 'vehiculo')
+      .leftJoinAndSelect('vehiculo.categoria', 'categoria')
+      .leftJoinAndSelect('reserva.sucursal_recojo', 'sucursal_recojo')
+      .leftJoinAndSelect('reserva.sucursal_devolucion', 'sucursal_devolucion')
       .leftJoinAndSelect('reserva.pagos', 'pagos')
       .leftJoinAndSelect('reserva.servicios', 'servicios')
       .leftJoinAndSelect('servicios.servicio', 'servicio_adicional')

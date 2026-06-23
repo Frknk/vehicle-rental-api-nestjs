@@ -23,6 +23,7 @@ export class VehiculosRepository {
       relations: {
         categoria: true,
         sucursal_actual: { empresa: true },
+        estado_operativo: true,
       },
     });
   }
@@ -45,6 +46,9 @@ export class VehiculosRepository {
       .leftJoinAndSelect('vehiculo.categoria', 'categoria')
       .leftJoinAndSelect('vehiculo.sucursal_actual', 'sucursal_actual')
       .leftJoinAndSelect('sucursal_actual.empresa', 'empresa')
+      .leftJoinAndSelect('vehiculo.estado_operativo', 'estado_operativo')
+      .andWhere('empresa.esta_activa = 1')
+      .andWhere('sucursal_actual.esta_activa = 1')
       .orderBy('vehiculo.placa', 'ASC');
 
     this.fleetScope.applyVehiculoListScope(qb, actor);

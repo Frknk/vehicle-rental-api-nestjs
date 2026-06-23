@@ -42,7 +42,9 @@ export class CargosAdicionalesController {
 
   @Get()
   @Public()
-  async findAll(@Query() query: { page?: number; limit?: number }) {
+  async findAll(
+    @Query() query: { page?: number; limit?: number; alquiler_id?: string },
+  ) {
     const result = await this.service.findAll(query);
     return createPaginationResponse(
       result.data,

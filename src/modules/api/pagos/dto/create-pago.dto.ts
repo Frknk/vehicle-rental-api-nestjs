@@ -30,7 +30,7 @@ export class CreatePagoDto {
 
   @IsString()
   @IsOptional()
-  @IsIn(['RESERVA', 'SALDO', 'PENALIDAD', 'REEMBOLSADO'])
+  @IsIn(['RESERVA', 'SALDO', 'PENALIDAD', 'CARGO_ADICIONAL', 'REEMBOLSADO'])
   tipo_pago?: string;
 
   @IsString()

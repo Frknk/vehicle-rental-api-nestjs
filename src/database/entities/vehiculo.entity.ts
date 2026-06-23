@@ -3,6 +3,7 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  OneToOne,
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
@@ -11,6 +12,7 @@ import {
 import { CategoriaVehiculo } from 'src/database/entities/categoria-vehiculo.entity';
 import { Sucursal } from 'src/database/entities/sucursal.entity';
 import { Empresa } from 'src/database/entities/empresa.entity';
+import { VehiculoEstadoOperativo } from 'src/database/entities/vehiculo-estado-operativo.entity';
 import { VehiculoEstado } from 'src/database/enums/vehiculo-estado.enum';
 import { TransmisionVehiculo } from 'src/database/enums/transmision-vehiculo.enum';
 import { CombustibleVehiculo } from 'src/database/enums/combustible-vehiculo.enum';
@@ -85,6 +87,9 @@ export class Vehiculo {
     default: VehiculoEstado.DISPONIBLE,
   })
   estado: VehiculoEstado;
+
+  @OneToOne(() => VehiculoEstadoOperativo, (veo) => veo.vehiculo)
+  estado_operativo: VehiculoEstadoOperativo;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   foto_url: string | null;

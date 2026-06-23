@@ -39,4 +39,8 @@ export class BuscarReservasDto {
   @IsOptional()
   @IsString()
   nombre?: string;
+
+  @IsOptional()
+  @IsString()
+  placa?: string;
 }

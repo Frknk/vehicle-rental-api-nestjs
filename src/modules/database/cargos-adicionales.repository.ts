@@ -22,7 +22,11 @@ export class CargosAdicionalesRepository {
     return this.repo.findOne({ where: { id } });
   }
 
-  async findAll(query?: { page?: number; limit?: number }): Promise<{
+  async findAll(query?: {
+    page?: number;
+    limit?: number;
+    alquiler_id?: string;
+  }): Promise<{
     data: CargoAdicional[];
     total: number;
     page: number;
@@ -33,6 +37,7 @@ export class CargosAdicionalesRepository {
     const skip = (page - 1) * limit;
 
     const [data, total] = await this.repo.findAndCount({
+      where: query?.alquiler_id ? { alquiler_id: query.alquiler_id } : {},
       skip,
       take: limit,
       order: { fecha_creacion: 'DESC' },

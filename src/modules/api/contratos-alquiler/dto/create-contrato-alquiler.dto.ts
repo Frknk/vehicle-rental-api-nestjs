@@ -20,6 +20,11 @@ export class CreateContratoAlquilerDto {
   @MaxLength(100)
   mime_type?: string;
 
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  url_archivo?: string;
+
   @IsOptional()
   @IsBoolean()
   acepta_terminos?: boolean;

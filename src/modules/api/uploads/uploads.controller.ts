@@ -55,4 +55,43 @@ export class UploadsController {
       'Foto subida correctamente',
     );
   }
+
+  @Post('contrato')
+  @Requiere(PermisosCodigo.Vehiculo.Update)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: join(process.cwd(), 'uploads', 'contratos'),
+        filename: (_req, file, cb) => {
+          const ext = extname(file.originalname);
+          cb(null, `${uuid()}${ext}`);
+        },
+      }),
+      limits: { fileSize: 20 * 1024 * 1024 },
+    }),
+  )
+  uploadContrato(
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 20 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: '.(pdf)' }),
+        ],
+        fileIsRequired: true,
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('Archivo no proporcionado');
+    const url = `/uploads/contratos/${file.filename}`;
+    return createSuccessResponse(
+      {
+        url,
+        filename: file.filename,
+        nombre_archivo: file.originalname,
+        mime_type: file.mimetype,
+      },
+      'Contrato subido correctamente',
+    );
+  }
 }

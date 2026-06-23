@@ -22,7 +22,11 @@ export class CargosAdicionalesService {
     return this.repo.save(entity);
   }
 
-  async findAll(query?: { page?: number; limit?: number }) {
+  async findAll(query?: {
+    page?: number;
+    limit?: number;
+    alquiler_id?: string;
+  }) {
     return this.repo.findAll(query);
   }
 

@@ -24,19 +24,17 @@ export class AlquileresQueryDto extends PaginationQueryDto {
 
   @IsPeruvianDateTime()
   @IsOptional()
-  @Transform(
+  @Transform(({ value, obj }: TransformFnParams) =>
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    ({ value, obj }: TransformFnParams) =>
-      transformPeruvianDateTime({ value, obj, key: 'fecha_desde' }),
+    transformPeruvianDateTime({ value, obj, key: 'fecha_desde' }),
   )
   fecha_desde?: Date;
 
   @IsPeruvianDateTime()
   @IsOptional()
-  @Transform(
+  @Transform(({ value, obj }: TransformFnParams) =>
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    ({ value, obj }: TransformFnParams) =>
-      transformPeruvianDateTime({ value, obj, key: 'fecha_hasta' }),
+    transformPeruvianDateTime({ value, obj, key: 'fecha_hasta' }),
   )
   fecha_hasta?: Date;
 }
