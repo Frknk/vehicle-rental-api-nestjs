@@ -1,98 +1,131 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Vehicle Rental API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend del sistema de gestión de alquiler de vehículos. Construido con **NestJS 11**, **TypeORM** y **MSSQL**, con autenticación JWT y un sistema RBAC (Roles, Perfiles, Permisos).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Tecnologías
 
-## Description
+- [NestJS](https://nestjs.com/) 11 — Framework Node.js progresivo
+- [TypeORM](https://typeorm.io/) + MSSQL — ORM y base de datos
+- [Passport](http://www.passportjs.org/) + JWT — Autenticación
+- RBAC — Control de acceso basado en roles, perfiles y permisos
+- [class-validator](https://github.com/typestack/class-validator) / [class-transformer](https://github.com/typestack/class-transformer) — Validación y transformación de DTOs
+- [Tesseract.js](https://tesseract.projectnaptha.com/) — OCR para documentos
+- [date-fns](https://date-fns.org/) — Manejo de fechas (zona horaria Perú)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Arquitectura
 
-## Project setup
+El proyecto sigue un **patrón de dos capas**:
 
-```bash
-$ npm install
+```
+src/
+├── common/                  # Cross-cutting: guards, decorators, pipes, filtros, interceptors
+├── database/entities/       # Entidades TypeORM
+├── database/enums/          # Enums compartidos
+└── modules/
+    ├── api/<feature>/       # Controladores + Servicios (lógica de negocio)
+    └── database/            # Módulos TypeORM + Repositorios (acceso a datos)
 ```
 
-## Compile and run the project
+Cada funcionalidad tiene un módulo de API y un módulo de base de datos, separando claramente la lógica de negocio del acceso a datos.
 
-```bash
-# development
-$ npm run start
+### Seguridad
 
-# watch mode
-$ npm run start:dev
+- **JwtAuthGuard** global — todas las rutas requieren autenticación por defecto
+- **PermissionsGuard** global — control de acceso por permiso
+- Decorador `@Public()` para rutas públicas
+- Decorador `@Requiere()` para requerir permisos específicos
 
-# production mode
-$ npm run start:prod
+### Seed automático
+
+Al iniciar la aplicación, se ejecutan seeds para:
+- Roles (`SUPER_ADMIN`, `ADMIN`, `EMPLEADO`)
+- Permisos por módulo
+- Categorías de vehículo por defecto
+- Servicios adicionales por defecto
+
+## Módulos del sistema
+
+| Módulo | Descripción |
+|--------|-------------|
+| **Auth** | Login, registro, JWT strategy |
+| **Users** | CRUD de usuarios, asignación de roles y sucursales |
+| **Roles** | Gestión de roles del sistema |
+| **Perfiles** | Perfiles de usuario |
+| **Permisos** | Permisos granulares con ámbito por módulo |
+| **Módulos** | Módulos del sistema para scoping de permisos |
+| **Empresas** | Gestión de empresas (multi-tenant) |
+| **Sucursales** | Sucursales por empresa |
+| **Vehículos** | Catálogo de vehículos con fotos y estado operativo |
+| **Categorías Vehículos** | Categorías (SUV, Sedán, etc.) |
+| **Reservas** | Reservas con conductores adicionales y servicios extra |
+| **Alquileres** | Alquileres activos con historial de estados |
+| **Contratos Alquiler** | Contratos asociados a alquileres |
+| **Entregas** | Entrega de vehículos con fotos |
+| **Devoluciones** | Devolución de vehículos con fotos |
+| **Pagos** | Registro de pagos |
+| **Cargos Adicionales** | Cargos extras (penalidades, recargos) |
+| **Liquidaciones** | Liquidación final del alquiler |
+| **Incidencias** | Reporte de incidencias con fotos |
+| **Calificaciones** | Calificaciones de alquileres |
+| **Clientes Bloqueados** | Gestión de clientes bloqueados |
+| **Documentos Usuario** | Carga y validación de documentos (con OCR) |
+| **Servicios Adicionales** | Servicios extra (GPS, seguro, etc.) |
+| **Tareas Operativas** | Tareas de mantenimiento de vehículos |
+| **Dashboard** | Datos agregados y reportes |
+| **Uploads** | Subida de archivos |
+| **Historial Estados** | Historial de cambios de estado (alquileres, reservas, vehículos) |
+
+## Requisitos previos
+
+- Node.js >= 18
+- SQL Server (local o remoto)
+- npm >= 9
+
+## Variables de entorno
+
+Crear un archivo `.env` en la raíz del proyecto:
+
+```env
+DB_HOST=localhost
+DB_PORT=1433
+DB_USER=sa
+DB_PASSWORD=your_password
+DB_DATABASE=vehicle_rental
+JWT_SECRET=your_jwt_secret
+JWT_EXPIRES=1d
 ```
 
-## Run tests
+## Instalación
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+cd back-nest
+npm install
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Ejecución
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Desarrollo con watch mode
+npm run start:dev
+
+# Producción
+npm run build
+npm run start:prod
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Tests
 
-## Resources
+```bash
+# Tests unitarios
+npm run test
 
-Check out a few resources that may come in handy when working with NestJS:
+# Tests e2e
+npm run test:e2e
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Linter y formato
 
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+```bash
+npm run lint
+npm run format
+```
