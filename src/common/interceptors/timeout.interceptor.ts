@@ -16,7 +16,12 @@ export class TimeoutInterceptor implements NestInterceptor {
       timeout(30000),
       catchError((err) => {
         if (err instanceof TimeoutError) {
-          return throwError(() => new RequestTimeoutException('The request has timed out after 30 seconds'));
+          return throwError(
+            () =>
+              new RequestTimeoutException(
+                'The request has timed out after 30 seconds',
+              ),
+          );
         }
         return throwError(() => err);
       }),

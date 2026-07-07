@@ -22,7 +22,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (exception instanceof OptimisticLockVersionMismatchError) {
       status = HttpStatus.CONFLICT;
-      message = 'El registro ha sido modificado por otro usuario. Por favor, recargue e intente nuevamente.';
+      message =
+        'El registro ha sido modificado por otro usuario. Por favor, recargue e intente nuevamente.';
       details = 'OptimisticLockVersionMismatchError';
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();

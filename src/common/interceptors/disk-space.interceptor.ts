@@ -11,7 +11,10 @@ import { join } from 'path';
 
 @Injectable()
 export class DiskSpaceInterceptor implements NestInterceptor {
-  async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
+  async intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Promise<Observable<any>> {
     const uploadPath = join(process.cwd(), 'uploads');
     try {
       const stats = await statfs(uploadPath);
