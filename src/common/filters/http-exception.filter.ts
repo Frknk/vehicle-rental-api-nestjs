@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { createErrorResponse } from '../responses/error.response';
+import { OptimisticLockVersionMismatchError } from 'typeorm';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -19,7 +20,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let details: string | string[] | null = null;
     let fields: Record<string, string> | null = null;
 
-    if (exception instanceof HttpException) {
+    if (exception instanceof OptimisticLockVersionMismatchError) {
+      status = HttpStatus.CONFLICT;
+      message = 'El registro ha sido modificado por otro usuario. Por favor, recargue e intente nuevamente.';
+      details = 'OptimisticLockVersionMismatchError';
+    } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const res: unknown = exception.getResponse();
 

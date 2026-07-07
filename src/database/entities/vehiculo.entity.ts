@@ -8,6 +8,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   RelationId,
+  VersionColumn,
 } from 'typeorm';
 import { CategoriaVehiculo } from 'src/database/entities/categoria-vehiculo.entity';
 import { Sucursal } from 'src/database/entities/sucursal.entity';
@@ -93,6 +94,9 @@ export class Vehiculo {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   foto_url: string | null;
+
+  @VersionColumn({ default: 1 })
+  version: number;
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;

@@ -7,6 +7,7 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  VersionColumn,
 } from 'typeorm';
 import { User } from 'src/database/entities/user.entity';
 import { Vehiculo } from 'src/database/entities/vehiculo.entity';
@@ -125,6 +126,9 @@ export class Reserva {
 
   @OneToMany(() => Alquiler, (a) => a.reserva)
   alquileres: Alquiler[];
+
+  @VersionColumn({ default: 1 })
+  version: number;
 
   @CreateDateColumn({ type: 'datetime2', name: 'fecha_creacion' })
   fecha_creacion: Date;

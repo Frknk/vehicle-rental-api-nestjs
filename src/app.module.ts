@@ -92,6 +92,15 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
       database: process.env.DB_DATABASE,
       autoLoadEntities: true,
       synchronize: process.env.NODE_ENV !== 'production',
+      retryAttempts: 5,
+      retryDelay: 3000,
+      connectionTimeout: 10000,
+      requestTimeout: 30000,
+      pool: {
+        max: 10,
+        min: 2,
+        acquireTimeoutMillis: 15000,
+      },
       options: {
         encrypt: false,
         trustServerCertificate: true,

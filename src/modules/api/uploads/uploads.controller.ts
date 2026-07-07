@@ -18,6 +18,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { Requiere } from 'src/common/decorators/requiere.decorator';
 import { PermisosCodigo } from 'src/modules/api/permisos/constants/permisos.constants';
 import { createSuccessResponse } from 'src/common/responses/success.response';
+import { DiskSpaceInterceptor } from 'src/common/interceptors/disk-space.interceptor';
 
 @Controller('uploads')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -25,6 +26,7 @@ export class UploadsController {
   @Post('inspeccion')
   @Requiere(PermisosCodigo.Vehiculo.Update)
   @UseInterceptors(
+    DiskSpaceInterceptor,
     FileInterceptor('file', {
       storage: diskStorage({
         destination: join(process.cwd(), 'uploads', 'inspecciones'),
@@ -59,6 +61,7 @@ export class UploadsController {
   @Post('contrato')
   @Requiere(PermisosCodigo.Vehiculo.Update)
   @UseInterceptors(
+    DiskSpaceInterceptor,
     FileInterceptor('file', {
       storage: diskStorage({
         destination: join(process.cwd(), 'uploads', 'contratos'),

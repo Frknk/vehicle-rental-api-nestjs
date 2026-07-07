@@ -5,9 +5,12 @@ import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
+
+let app: NestExpressApplication;
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+  app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   });
 
@@ -57,6 +60,7 @@ async function bootstrap() {
   // =========================================
 
   app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalInterceptors(new TimeoutInterceptor());
 
   // =========================================
   // LOGS DE TODAS LAS PETICIONES
@@ -119,3 +123,26 @@ async function bootstrap() {
 }
 
 bootstrap();
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
+  gracefulShutdown(1);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('❌ Uncaught Exception thrown:', error);
+  gracefulShutdown(1);
+});
+
+async function gracefulShutdown(code: number) {
+  console.log('Shutting down gracefully...');
+  if (app) {
+    try {
+      await app.close();
+      console.log('Application closed.');
+    } catch (err) {
+      console.error('Error during graceful shutdown:', err);
+    }
+  }
+  process.exit(code);
+}
