@@ -126,12 +126,22 @@ bootstrap();
 
 process.on('unhandledRejection', (reason, promise) => {
   console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
-  gracefulShutdown(1);
+  void gracefulShutdown(1);
 });
 
 process.on('uncaughtException', (error) => {
   console.error('❌ Uncaught Exception thrown:', error);
-  gracefulShutdown(1);
+  void gracefulShutdown(1);
+});
+
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received. Shutting down gracefully...');
+  void gracefulShutdown(0);
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT received. Shutting down gracefully...');
+  void gracefulShutdown(0);
 });
 
 async function gracefulShutdown(code: number) {
