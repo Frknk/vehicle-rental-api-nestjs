@@ -2,6 +2,7 @@ import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { APP_GUARD } from '@nestjs/core';
+import { SentryModule } from '@sentry/nestjs/setup';
 
 // Database modules (data access layer)
 import { AlquileresDbModule } from './modules/database/alquileres.db.module';
@@ -52,6 +53,7 @@ import { CalificacionesModule } from './modules/api/calificaciones/calificacione
 import { ClientesBloqueadosModule } from './modules/api/clientes-bloqueados/clientes-bloqueados.module';
 import { DashboardModule } from './modules/api/dashboard/dashboard.module';
 import { UploadsModule } from './modules/api/uploads/uploads.module';
+import { HealthModule } from './modules/api/health/health.module';
 import { ReservasModule } from './modules/api/reservas/reservas.module';
 import { EntregasModule } from './modules/api/entregas/entregas.module';
 import { DevolucionesModule } from './modules/api/devoluciones/devoluciones.module';
@@ -79,6 +81,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
     }),
@@ -147,6 +150,7 @@ import { PermissionsGuard } from './common/guards/permissions.guard';
     ClientesBloqueadosModule,
     DashboardModule,
     UploadsModule,
+    HealthModule,
     ReservasModule,
     EntregasModule,
     DevolucionesModule,

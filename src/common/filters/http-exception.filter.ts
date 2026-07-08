@@ -7,6 +7,9 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 import { createErrorResponse } from '../responses/error.response';
+import { OptimisticLockVersionMismatchError } from 'typeorm';
+import * as Sentry from '@sentry/nestjs';
+import { sendSlackNotification } from '../helpers/slack-notifier';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -112,6 +115,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = 'Ocurrió un error interno del servidor';
         details = msg;
       }
+    }
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      // 1. Report to Sentry
+      Sentry.captureException(exception);
+
+      // 2. Report to Slack
+      sendSlackNotification(message, {
+        Status: status,
+        Details: typeof details === 'object' ? JSON.stringify(details) : details,
+        Message: exception instanceof Error ? exception.message : String(exception),
+        Stack: exception instanceof Error ? exception.stack : undefined,
+      });
     }
 
     const errorResponse = createErrorResponse(details, message, status, fields);

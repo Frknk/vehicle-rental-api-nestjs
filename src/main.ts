@@ -1,3 +1,4 @@
+import './instrument';
 import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -5,6 +6,11 @@ import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { TimeoutInterceptor } from './common/interceptors/timeout.interceptor';
+import * as Sentry from '@sentry/nestjs';
+import { sendSlackNotification } from './common/helpers/slack-notifier';
+
+let app: NestExpressApplication;
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -119,3 +125,57 @@ async function bootstrap() {
 }
 
 bootstrap();
+
+process.on('unhandledRejection', (reason) => {
+  console.error('❌ Unhandled Rejection:', reason);
+  const error = reason instanceof Error ? reason : new Error(String(reason));
+  void gracefulShutdown(1, error);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('❌ Uncaught Exception:', error);
+  gracefulShutdown(1, error);
+});
+
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received. Shutting down gracefully...');
+  void gracefulShutdown(0);
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT received. Shutting down gracefully...');
+  void gracefulShutdown(0);
+});
+
+async function gracefulShutdown(code: number, error?: Error) {
+  console.log('Shutting down gracefully...');
+  
+  if (error) {
+    try {
+      // 1. Send to Sentry
+      Sentry.captureException(error);
+      
+      // 2. Send to Slack
+      await sendSlackNotification(`Fallo crítico del proceso: ${error.message}`, {
+        Type: error.name || 'Error',
+        Message: error.message,
+        Stack: error.stack,
+      });
+
+      // 3. Flush Sentry events
+      await Sentry.close(2000);
+    } catch (err) {
+      console.error('Error reporting failure before shutdown:', err);
+    }
+  }
+
+  if (app) {
+    try {
+      await app.close();
+      console.log('Application closed.');
+    } catch (err) {
+      console.error('Error during graceful shutdown:', err);
+    }
+  }
+  process.exit(code);
+}
